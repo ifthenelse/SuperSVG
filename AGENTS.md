@@ -21,7 +21,7 @@
 - `./docker-run.sh daemon|logs|stop` for background runs
 
 ## Verification
-- Run `scripts/verify` before handing work back; it must pass. CI runs the same command and is the authoritative gate.
+- Run `scripts/verify` and, for training-path changes, the `test` smoke run before handing work back; both must pass. CI runs the same command and is the authoritative gate.
 - Add or update tests for behaviour you change. Live or state-changing tests must be opt-in.
 
 ## Constraints
@@ -39,3 +39,4 @@ Summarise what changed and why, which checks you ran with their result, and any 
 ## Gotchas
 - Container volumes: `/data` (dataset), `/workspace/{output_coarse,logs,checkpoints}`.
 - Training needs a CUDA GPU (16+ GB VRAM); local runs are only sanity checks. The dataset must contain images (the train script validates this).
+- Claude Code does not read `.env`: `mise` loads it (see `mise.toml`) so `${RUNPOD_API_KEY}` in `.mcp.json` expands.

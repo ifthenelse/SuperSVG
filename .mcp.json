@@ -1,6 +1,7 @@
 {
   "mcpServers": {
-    "chrome-devtools": { "type": "stdio", "command": "npx", "args": ["-y", "chrome-devtools-mcp@0.21.0", "--isolated=true", "--no-usage-statistics"] },
-    "github": { "type": "http", "url": "https://api.githubcopilot.com/mcp/" }
+    "chrome-devtools": {"type": "stdio", "command": "npx", "args": ["-y", "chrome-devtools-mcp@0.21.0", "--isolated=true", "--no-usage-statistics"]},
+    "github": {"type": "http", "url": "https://api.githubcopilot.com/mcp/"},
+    "runpod": {"type": "http", "url": "https://mcp.runpod.io/", "headers": {"Authorization": "Bearer ${RUNPOD_API_KEY}"}}
   }
 }

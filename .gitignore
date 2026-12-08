@@ -317,3 +317,5 @@ diffvg/apps/files/
 .claude/worktrees/
 .claude/skills/
 .agents/skills/
+.claude/settings.local.json
+CLAUDE.local.md

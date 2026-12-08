@@ -1,0 +1,4 @@
+# Loads .env into the shell so Claude Code can expand ${RUNPOD_API_KEY} in .mcp.json.
+# Needs `mise activate` in your shell profile; run `mise trust` once in this folder.
+[env]
+_.file = ".env"
