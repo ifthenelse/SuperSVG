@@ -33,6 +33,9 @@
 Ask the user before: adding or upgrading a dependency, changing CI/CD or infrastructure, changing a data
 schema or public contract, deleting files, touching secrets or credentials, pushing or opening a PR.
 
+## Cloud GPU spend
+- RunPod runs through the `runpod` MCP server follow `docs/runbooks/runpod-agent-runs.md`: quote the hourly price and get an explicit go before creating a pod, one pod at a time, stop or terminate what you created, never print the key.
+
 ## Hand-off
 Summarise what changed and why, which checks you ran with their result, and any open risk or follow-up.
 

@@ -6,6 +6,7 @@ rather than editing several version sources by hand. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- Runbook `docs/runbooks/runpod-agent-runs.md` and an `AGENTS.md` rule for agent-managed RunPod runs (price quote and explicit go before creating a pod, one pod at a time, stop what you created).
 - Smoke tests (`tests/`) and a `Smoke` workflow that builds the runtime image and checks imports, a DiffVG CPU render and an encoder forward pass after dependency or Python updates.
 - Pip updates in Dependabot, real CODEOWNERS and private vulnerability reporting in SECURITY.md.
 
