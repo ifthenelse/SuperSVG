@@ -7,7 +7,7 @@ updates:
       interval: weekly
     commit-message:
       prefix: "chore(deps)"
-  - package-ecosystem: pip # requirements-datasets.txt
+  - package-ecosystem: uv # pyproject.toml / uv.lock
     directory: "/"
     schedule:
       interval: weekly

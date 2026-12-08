@@ -57,21 +57,26 @@ setup_direct_runtime() {
 
     print_status "Installing Python dependencies into 'live' environment..."
     micromamba install -y -n live -c conda-forge numpy scikit-image "cmake>=3.15" ffmpeg
-    micromamba run -n live pip install --upgrade pip
+    if ! command -v uv &> /dev/null; then
+        print_status "Installing uv..."
+        curl -LsSf https://astral.sh/uv/install.sh | sh
+        export PATH="$HOME/.local/bin:$PATH"
+    fi
+    LIVE_PY="$MAMBA_ROOT_PREFIX/envs/live/bin/python"
 
     PY_VER=$(micromamba run -n live python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
     if [ "$PY_VER" = "3.7" ]; then
         print_warning "Python 3.7 detected. Installing CUDA PyTorch 1.13.1 wheels (cu117-compatible)."
-        micromamba run -n live pip install \
+        uv pip install --python "$LIVE_PY" \
             torch==1.13.1+cu117 \
             torchvision==0.14.1+cu117 \
             --extra-index-url https://download.pytorch.org/whl/cu117
     else
         print_status "Installing CUDA PyTorch wheels (cu121)..."
-        micromamba run -n live pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+        uv pip install --python "$LIVE_PY" torch torchvision --index-url https://download.pytorch.org/whl/cu121
     fi
 
-    micromamba run -n live pip install svgwrite svgpathtools cssutils numba torch-tools scikit-fmm easydict visdom tensorboard "timm==0.6.13" lpips tqdm matplotlib "opencv-python==4.5.4.60"
+    uv pip install --python "$LIVE_PY" svgwrite svgpathtools cssutils numba torch-tools scikit-fmm easydict visdom tensorboard "timm==0.6.13" lpips tqdm matplotlib "opencv-python==4.5.4.60"
 
     print_status "Building DiffVG Python bindings in direct runtime..."
     git config --global --add safe.directory "$REPO_DIR" || true

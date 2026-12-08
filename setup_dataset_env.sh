@@ -11,16 +11,15 @@ VENV_DIR="${SCRIPT_DIR}/.venv-datasets"
 echo "=== Setting up Python environment for dataset downloads ==="
 echo ""
 
-# Check if Python 3 is available
-if ! command -v python3 &> /dev/null; then
-    echo "❌ Error: python3 is not installed"
-    echo "Please install Python 3.7 or later:"
-    echo "  brew install python@3.11"
+# uv creates the venv and installs the dependencies (it fetches a Python if none is installed)
+if ! command -v uv &> /dev/null; then
+    echo "❌ Error: uv is not installed"
+    echo "Install it: https://docs.astral.sh/uv/getting-started/installation/"
+    echo "  brew install uv   # or: curl -LsSf https://astral.sh/uv/install.sh | sh"
     exit 1
 fi
 
-PYTHON_VERSION=$(python3 --version)
-echo "✓ Found: ${PYTHON_VERSION}"
+echo "✓ Found: $(uv --version)"
 echo ""
 
 # Create virtual environment if it doesn't exist
@@ -28,7 +27,7 @@ if [ -d "${VENV_DIR}" ]; then
     echo "✓ Virtual environment already exists at: ${VENV_DIR}"
 else
     echo "Creating virtual environment at: ${VENV_DIR}"
-    python3 -m venv "${VENV_DIR}"
+    uv venv "${VENV_DIR}"
     echo "✓ Virtual environment created"
 fi
 echo ""
@@ -39,15 +38,9 @@ source "${VENV_DIR}/bin/activate"
 echo "✓ Virtual environment activated"
 echo ""
 
-# Upgrade pip
-echo "Upgrading pip..."
-pip install --upgrade pip --quiet
-echo "✓ pip upgraded"
-echo ""
-
 # Install requirements
 echo "Installing dependencies from requirements-datasets.txt..."
-pip install -r "${SCRIPT_DIR}/requirements-datasets.txt"
+uv pip install --python "${VENV_DIR}/bin/python" -r "${SCRIPT_DIR}/requirements-datasets.txt"
 echo "✓ Dependencies installed"
 echo ""
 
