@@ -906,7 +906,7 @@ SuperSVG/
 
 The project is tested with Python 3.14 + PyTorch and depends on diffvg. Python 3.14 is the newest release the whole stack supports (torch, torchvision, numpy, numba, scikit-image and opencv all ship 3.14 wheels; `scikit-fmm` has no Linux wheels and is compiled from source, so a C++ compiler is required).
 
-The vendored `DiffVG/pybind11` was updated from 2.6.dev0 to 3.1.0 (the only DiffVG change) because 2.6 does not compile on Python 3.13+ (`PyFrameObject` is opaque and `PyThreadState::frame` is gone). Only `CMakeLists.txt`, `LICENSE`, `README.rst`, `include/` and `tools/` of the upstream release are kept. `opencv-python` is pinned to `4.14.0.94` (4.5.4.60 has no 3.14 wheel), and the `visdom` build-dependency override was dropped (visdom 0.3 builds with its own requirements).
+The vendored `DiffVG/pybind11` was updated from 2.6.dev0 to 3.1.0 (the only DiffVG change) because 2.6 does not compile on Python 3.13+ (`PyFrameObject` is opaque and `PyThreadState::frame` is gone). Only `CMakeLists.txt`, `LICENSE`, `README.rst`, `include/` and `tools/` of the upstream release are kept. `opencv-python` is pinned to `5.1.0.95` (4.5.4.60 has no 3.14 wheel), and the `visdom` build-dependency override was dropped (visdom 0.3 builds with its own requirements).
 
 #### 1) Create environment
 
@@ -918,7 +918,7 @@ conda install -y -c anaconda cmake
 conda install -y -c conda-forge ffmpeg
 conda install -y -c conda-forge uv
 uv pip install torch torchvision   # the `pytorch` conda channel has no Python 3.14 builds
-# installs the `runtime` group of pyproject.toml (everything below, incl. opencv-python==4.14.0.94 and huggingface_hub)
+# installs the `runtime` group of pyproject.toml (everything below, incl. opencv-python==5.1.0.95 and huggingface_hub)
 uv pip install --group runtime
 ```
 

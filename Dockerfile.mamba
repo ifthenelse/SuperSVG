@@ -1,4 +1,4 @@
-FROM mambaorg/micromamba:1.5.8
+FROM mambaorg/micromamba:2.10.0
 
 USER root
 
@@ -31,7 +31,7 @@ RUN micromamba install -n live -c conda-forge numpy scikit-image libstdcxx-ng -y
 ENV LD_LIBRARY_PATH=/opt/conda/envs/live/lib
 
 # Install uv (pinned) and point it at the conda env's interpreter (Python 3.14).
-COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.13 /uv /usr/local/bin/uv
 ENV UV_PYTHON=/opt/conda/envs/live/bin/python
 
 # PyTorch from the CPU index first, then the `runtime` group of pyproject.toml from PyPI.
