@@ -170,7 +170,7 @@ cmd_test() {
     DATA_PATH="$data_path" docker-compose run --rm supersvg \
         micromamba run -n live python main_coarse.py \
         --data_path=/data \
-        --num_epochs=1 \
+        --epochs=1 \
         --batch_size="$batch_size"
     
     print_success "Test training completed"
@@ -178,15 +178,15 @@ cmd_test() {
 
 # Run full training
 cmd_train() {
-    # Ensure relative paths start with ./ for Docker bind mount
-    if [[ "$data_path" != /* ]] && [[ "$data_path" != ./* ]] && [[ "$data_path" != ../* ]]; then
-        data_path="./$data_path"
-    fi
-    
     local data_path="${1:-./input}"
     local num_epochs="${2:-100}"
     local batch_size="${3:-32}"
     local learning_rate="${4:-0.001}"
+
+    # Ensure relative paths start with ./ for Docker bind mount
+    if [[ "$data_path" != /* ]] && [[ "$data_path" != ./* ]] && [[ "$data_path" != ../* ]]; then
+        data_path="./$data_path"
+    fi
     
     print_header "Starting Training"
     echo "Settings:"
@@ -206,12 +206,9 @@ cmd_train() {
     DATA_PATH="$data_path" docker-compose run --rm supersvg \
         micromamba run -n live python main_coarse.py \
         --data_path=/data \
-        --num_epochs="$num_epochs" \
-        # Ensure relative paths start with ./ for Docker bind mount
-    if [[ "$data_path" != /* ]] && [[ "$data_path" != ./* ]] && [[ "$data_path" != ../* ]]; then
-        data_path="./$data_path"
-    fi
-            --lr="$learning_rate"
+        --epochs="$num_epochs" \
+        --batch_size="$batch_size" \
+        --lr="$learning_rate"
     
     print_success "Training completed"
     print_warning "Results saved to: output_coarse/"

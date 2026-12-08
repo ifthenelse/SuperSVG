@@ -5,6 +5,7 @@ pipeline (CUDA, pretrained weights) is covered by the opt-in tests at the bottom
 """
 
 import os
+from pathlib import Path
 import sys
 
 import pytest
@@ -182,3 +183,20 @@ def test_inference_end_to_end_on_gpu(require, tmp_path):
     svgs = [p for p in outputs if p.suffix == ".svg"]
     if svgs:  # the pipeline may only write rasters depending on version
         assert "<path" in svgs[0].read_text()
+
+
+# --- docker-run.sh must only pass flags that main_coarse.py accepts ------------
+
+
+def test_docker_run_flags_match_training_parser(require):
+    import re
+
+    main_coarse = require("main_coarse")
+    accepted = set(main_coarse.get_args_parser().parse_known_args(["--data_path", "x"])[0].__dict__)
+    script = (Path(__file__).resolve().parents[1] / "docker-run.sh").read_text()
+    # Flags on the continuation lines that follow each `python main_coarse.py \` call.
+    passed = set()
+    for block in re.findall(r"main_coarse\.py[ \\]*\n((?:[ \t]*--[^\n]*\n)+)", script):
+        passed |= {m.replace("-", "_") for m in re.findall(r"--([a-z_]+)", block)}
+    assert passed, "no main_coarse.py invocation found in docker-run.sh"
+    assert passed <= accepted, f"docker-run.sh passes flags main_coarse.py rejects: {sorted(passed - accepted)}"
