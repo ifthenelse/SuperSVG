@@ -1036,7 +1036,7 @@ If you use the original SuperSVG idea, please cite the official paper/repository
 
 ## 11) CI, smoke tests and repository governance
 
-- **Workflows** (`.github/workflows/`): `CI` runs `scripts/verify`; `Smoke` builds `Dockerfile.mamba` and runs the smoke tests inside it; `Dependency review` blocks high-severity vulnerable dependencies on pull requests. `Smoke` also runs weekly to catch upstream package drift.
+- **Workflows** (`.github/workflows/`): `CI` runs `scripts/verify`; `Smoke` builds `Dockerfile.mamba` and runs the smoke tests inside it; `Smoke` also runs weekly to catch upstream package drift.
 - **Smoke tests** (`tests/test_smoke.py`, CPU, offline): every runtime module imports, DiffVG renders and differentiates on CPU, the coarse encoder runs a forward pass and round-trips a checkpoint, and the `inference.py` helpers behave. Run them in the image:
 
 ```bash

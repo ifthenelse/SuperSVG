@@ -20,7 +20,7 @@ Enable the template once: `git config commit.template .gitmessage.txt`.
 
 ## Review roles
 - Reviewer: the owners in `.github/CODEOWNERS` (currently the single maintainer).
-- Single-maintainer repository: self-review with the PR template checklist; `master` is protected by a ruleset, so changes land only through a pull request whose required checks (`verify`, `smoke-cpu`, `dependency-review`) pass.
+- Single-maintainer repository: self-review with the PR template checklist; `master` is protected by a ruleset, so changes land only through a pull request whose required checks (`verify`, `smoke-cpu`) pass.
 
 ## Escalation
 Security concerns: private vulnerability reporting (see SECURITY.md). Blocked reviews and incidents: the maintainer in CODEOWNERS.

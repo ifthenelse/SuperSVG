@@ -7,7 +7,7 @@ rather than editing several version sources by hand. Format: [Keep a Changelog](
 
 ### Added
 - Smoke tests (`tests/`) and a `Smoke` workflow that builds the runtime image and checks imports, a DiffVG CPU render and an encoder forward pass after dependency or Python updates.
-- Dependency review workflow, pip updates in Dependabot, real CODEOWNERS and private vulnerability reporting in SECURITY.md.
+- Pip updates in Dependabot, real CODEOWNERS and private vulnerability reporting in SECURITY.md.
 
 ### Fixed
 - CI now runs on pushes to `master` (it listened for `main`).
