@@ -52,7 +52,7 @@ setup_direct_runtime() {
 
     if ! micromamba env list | awk '{print $1}' | grep -qx "live"; then
         print_status "Creating micromamba environment 'live'..."
-        micromamba create -y -n live -c conda-forge python=3.7
+        micromamba create -y -n live -c conda-forge python=3.14
     fi
 
     print_status "Installing Python dependencies into 'live' environment..."
@@ -64,19 +64,11 @@ setup_direct_runtime() {
     fi
     LIVE_PY="$MAMBA_ROOT_PREFIX/envs/live/bin/python"
 
-    PY_VER=$(micromamba run -n live python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
-    if [ "$PY_VER" = "3.7" ]; then
-        print_warning "Python 3.7 detected. Installing CUDA PyTorch 1.13.1 wheels (cu117-compatible)."
-        uv pip install --python "$LIVE_PY" \
-            torch==1.13.1+cu117 \
-            torchvision==0.14.1+cu117 \
-            --extra-index-url https://download.pytorch.org/whl/cu117
-    else
-        print_status "Installing CUDA PyTorch wheels (cu121)..."
-        uv pip install --python "$LIVE_PY" torch torchvision --index-url https://download.pytorch.org/whl/cu121
-    fi
+    # PyPI's Linux torch wheels are CUDA builds and the only ones published for Python 3.14.
+    print_status "Installing CUDA PyTorch wheels from PyPI..."
+    uv pip install --python "$LIVE_PY" torch torchvision
 
-    uv pip install --python "$LIVE_PY" svgwrite svgpathtools cssutils numba torch-tools scikit-fmm easydict visdom tensorboard "timm==0.6.13" lpips tqdm matplotlib "opencv-python==4.5.4.60"
+    uv pip install --python "$LIVE_PY" svgwrite svgpathtools cssutils numba torch-tools scikit-fmm easydict visdom tensorboard "timm==0.6.13" lpips tqdm matplotlib "opencv-python==4.14.0.94"
 
     print_status "Building DiffVG Python bindings in direct runtime..."
     git config --global --add safe.directory "$REPO_DIR" || true

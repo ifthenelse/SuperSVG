@@ -2,8 +2,8 @@
 name = "supersvg"
 version = "0.0.0"
 description = "Superpixel-based SVG synthesis (PyTorch + DiffVG)"
-# The runtime image is Python 3.7 (Dockerfile.mamba); the host only needs to run the tests.
-requires-python = ">=3.7"
+# The runtime image is Python 3.14 (Dockerfile.mamba); the host only needs to run the tests.
+requires-python = ">=3.14"
 # Runtime packages live in the `runtime` group so `uv run` on a plain host installs only
 # the dev tools; the image installs them with `uv pip install --group runtime`.
 # torch/torchvision are installed first from the PyTorch CPU index (see Dockerfile.mamba).
@@ -26,12 +26,9 @@ runtime = [
     "lpips",
     "tqdm",
     "huggingface_hub",
-    "opencv-python==4.5.4.60",
+    "opencv-python==4.14.0.94",
 ]
 
 [tool.uv]
 package = false
 default-groups = ["dev"]
-
-[tool.uv.extra-build-dependencies]
-visdom = ["setuptools<81"] # sdist-only; its setup.py imports pkg_resources

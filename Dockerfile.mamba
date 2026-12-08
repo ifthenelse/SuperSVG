@@ -15,28 +15,26 @@ RUN apt-get update && apt-get install -y \
 
 USER $MAMBA_USER
 
-# Create environment with Python 3.7 as specified in README
-RUN micromamba create -n live -c conda-forge python=3.7 -y && \
+# Create environment with Python 3.14 as specified in README
+RUN micromamba create -n live -c conda-forge python=3.14 -y && \
     micromamba clean --all --yes
 
 # Activate environment by default
 ARG MAMBA_DOCKERFILE_ACTIVATE=1
 
 # Install conda packages exactly as specified in README
-# Install pytorch and torchvision using pip for Python 3.7 compatibility
 RUN micromamba install -n live -c conda-forge numpy scikit-image -y && \
     micromamba install -n live -c conda-forge "cmake>=3.15" -y && \
     micromamba install -n live -c conda-forge ffmpeg -y
 
-# Install uv (pinned) and point it at the conda env's interpreter (Python 3.7).
+# Install uv (pinned) and point it at the conda env's interpreter (Python 3.14).
 COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /usr/local/bin/uv
 ENV UV_PYTHON=/opt/conda/envs/live/bin/python
 
 # PyTorch from the CPU index first, then the `runtime` group of pyproject.toml from PyPI.
-# --only-binary safetensors: newer safetensors has no Python 3.7 wheel and its sdist needs Rust (pip --prefer-binary did this implicitly).
 COPY --chown=$MAMBA_USER:$MAMBA_USER pyproject.toml /tmp/pyproject/pyproject.toml
 RUN uv pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu && \
-    cd /tmp/pyproject && uv pip install --only-binary safetensors --group runtime
+    cd /tmp/pyproject && uv pip install --group runtime
 
 # ---------- build pydiffvg --------------------------------------------------
 
