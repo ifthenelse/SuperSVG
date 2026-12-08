@@ -25,6 +25,7 @@ runtime = [
     "numba",
     "torch-tools",
     "scikit-fmm",
+    "scikit-image",
     "easydict",
     "visdom",
     "timm",

@@ -6,6 +6,7 @@ rather than editing several version sources by hand. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- `scikit-image` in the `runtime` dependency group (with `lazy-loader` and `tifffile`): `inference.py` and the training code import `skimage`, but only the Dockerfile's conda step provided it, so `setup-lambda-labs.sh` and any `uv sync --group runtime` install lacked it. There is no cp314 wheel yet, so a plain `uv` install compiles it from source (about a minute); the Docker image keeps using the conda build.
 - Runbook `docs/runbooks/runpod-agent-runs.md` and an `AGENTS.md` rule for agent-managed RunPod runs (price quote and explicit go before creating a pod, one pod at a time, stop what you created).
 - Smoke tests (`tests/`) and a `Smoke` workflow that builds the runtime image and checks imports, a DiffVG CPU render and an encoder forward pass after dependency or Python updates.
 - Pip updates in Dependabot, real CODEOWNERS and private vulnerability reporting in SECURITY.md.
