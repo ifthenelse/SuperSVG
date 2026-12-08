@@ -13,6 +13,7 @@ rather than editing several version sources by hand. Format: [Keep a Changelog](
 - Python packages are installed with `uv` instead of `pip` (runtime image, dataset venv, Lambda Labs setup, CI, docs); dependencies are declared in `pyproject.toml` with a committed `uv.lock`, and Dependabot tracks the `uv` ecosystem. No package versions or the Python version changed.
 - Python 3.7 -> 3.14 (runtime image (now with conda `libstdcxx-ng` first on `LD_LIBRARY_PATH`), `requires-python`, Lambda Labs setup, docs). `DiffVG/pybind11` updated 2.6.dev0 -> 3.1.0 so DiffVG compiles; `opencv-python` 4.5.4.60 -> 4.14.0.94 (no 3.14 wheel for the old pin); the `visdom` build-dependency override and `--only-binary safetensors` were removed as obsolete; Lambda Labs setup installs torch from PyPI instead of the cu117/cu121 index.
 - All dependencies upgraded to their latest releases on Python 3.14: `opencv-python` 4.14.0.94 -> 5.1.0.95, `timm` 1.0.31 -> 1.0.32 (lock), `uv` 0.11.32 -> 0.13.13 and `micromamba` 1.5.8 -> 2.10.0 in `Dockerfile.mamba`. Lambda Labs setup installs the `runtime` group instead of an unpinned list with `timm==0.6.13`.
+- Development tools upgraded: `actions/checkout` v4 -> v7, `astral-sh/setup-uv` v6 -> v10.4.2 (no floating major tag exists since v8, so it is pinned to the exact tag), `docker/setup-buildx-action` v3 -> v4, `docker/build-push-action` v6 -> v7, `chrome-devtools-mcp` 0.21.0 -> 1.15.0 in `.mcp.json`. `pytest` 9.2.0 and `uv` 0.13.13 were already the latest.
 
 ### Fixed
 - CI now runs on pushes to `master` (it listened for `main`).
