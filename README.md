@@ -917,7 +917,7 @@ conda install -y -c anaconda cmake
 conda install -y -c conda-forge ffmpeg
 conda install -y -c conda-forge uv
 # installs the `runtime` group of pyproject.toml (everything below, incl. opencv-python==4.5.4.60 and huggingface_hub)
-uv pip install --group runtime
+uv pip install --only-binary safetensors --group runtime
 ```
 
 #### 2) Build diffvg
