@@ -6,7 +6,6 @@ cannot pass silently. Without it (plain host checkout) such tests are skipped.
 """
 
 import importlib
-import importlib.metadata
 import os
 import platform
 import sys
@@ -19,17 +18,17 @@ sys.path.insert(0, str(ROOT))  # models/, util/ and inference.py are top-level m
 
 STRICT = os.environ.get("SUPERSVG_REQUIRE_RUNTIME") == "1"
 
-# Distribution names whose versions are printed in the test header, so a CI log
-# shows exactly what a dependency update changed.
-REPORTED = ["torch", "torchvision", "timm", "lpips", "numpy", "scikit-image", "opencv-python", "pillow"]
+# Modules whose versions are printed in the test header, so a CI log shows exactly what
+# a dependency update changed. __version__ works on every Python (importlib.metadata needs 3.8+).
+REPORTED = ["torch", "torchvision", "timm", "lpips", "numpy", "skimage", "cv2", "PIL"]
 
 
 def pytest_report_header(config):
     versions = []
     for name in REPORTED:
         try:
-            versions.append(f"{name}=={importlib.metadata.version(name)}")
-        except importlib.metadata.PackageNotFoundError:
+            versions.append(f"{name}=={getattr(importlib.import_module(name), '__version__', '?')}")
+        except ImportError:
             versions.append(f"{name}: not installed")
     return [f"python {platform.python_version()}", "runtime: " + ", ".join(versions), f"strict runtime: {STRICT}"]
 
