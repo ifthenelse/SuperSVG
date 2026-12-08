@@ -29,7 +29,7 @@ RUN micromamba install -n live -c conda-forge numpy scikit-image -y && \
 # Install pip packages exactly as specified in README
 RUN micromamba run -n live pip install \
     torch torchvision --index-url https://download.pytorch.org/whl/cpu && \
-    micromamba run -n live pip install \
+    micromamba run -n live pip install --prefer-binary \
     svgwrite svgpathtools cssutils numba torch-tools scikit-fmm easydict visdom \
     timm lpips tqdm huggingface_hub \
     "opencv-python==4.5.4.60"
