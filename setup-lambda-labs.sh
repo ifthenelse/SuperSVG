@@ -68,7 +68,8 @@ setup_direct_runtime() {
     print_status "Installing CUDA PyTorch wheels from PyPI..."
     uv pip install --python "$LIVE_PY" torch torchvision
 
-    uv pip install --python "$LIVE_PY" svgwrite svgpathtools cssutils numba torch-tools scikit-fmm easydict visdom tensorboard "timm==0.6.13" lpips tqdm matplotlib "opencv-python==4.14.0.94"
+    # The `runtime` group of pyproject.toml (same as Dockerfile.mamba), plus tensorboard for main_coarse.py.
+    (cd "$REPO_DIR" && uv pip install --python "$LIVE_PY" --group runtime tensorboard)
 
     print_status "Building DiffVG Python bindings in direct runtime..."
     git config --global --add safe.directory "$REPO_DIR" || true
