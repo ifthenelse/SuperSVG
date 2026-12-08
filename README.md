@@ -1038,6 +1038,8 @@ If you use the original SuperSVG idea, please cite the official paper/repository
 ## 11) CI, smoke tests and repository governance
 
 - **Workflows** (`.github/workflows/`): `CI` runs `scripts/verify`; `Smoke` builds `Dockerfile.mamba` and runs the smoke tests inside it; `Smoke` also runs weekly to catch upstream package drift.
+- **Lint, format, types**: `scripts/verify` runs `ruff` (check + format) and `pyright` from the `dev` group; scope and how to widen it are in `CONTRIBUTING.md`. Optional hook: `uv run pre-commit install`.
+- **TensorBoard** is optional: `main_coarse.py` logs scalars only if `tensorboard` is installed (`uv pip install tensorboard`), otherwise it warns and continues.
 - **Smoke tests** (`tests/test_smoke.py`, CPU, offline): every runtime module imports, DiffVG renders and differentiates on CPU, the coarse encoder runs a forward pass and round-trips a checkpoint, and the `inference.py` helpers behave. Run them in the image:
 
 ```bash
