@@ -124,7 +124,7 @@ def _convert_refine_ckpt_keys(state_dict):
 def maybe_load_checkpoint(model: RefineModel, ckpt_path: Path, device: torch.device) -> None:
     if not ckpt_path.exists():
         raise FileNotFoundError(f"Refine checkpoint not found: {ckpt_path}")
-    raw = torch.load(str(ckpt_path), map_location=device)
+    raw = torch.load(str(ckpt_path), map_location=device, weights_only=True)
     state_dict = _convert_refine_ckpt_keys(_extract_state_dict(raw))
     model.load_state_dict(state_dict, strict=False)
 
@@ -400,7 +400,7 @@ def main(args):
     num_of_segments = get_segment_num_from_path_num(args.path_num)
 
     coarse_model = AttnPainterSVG(stroke_num=128, path_num=4, width=MODEL_WIDTH, control_num=False, num_loss=True)
-    coarse_model.load_state_dict(torch.load(str(ckpt_path), map_location=device))
+    coarse_model.load_state_dict(torch.load(str(ckpt_path), map_location=device, weights_only=True))
     coarse_model.to(device)
     coarse_model.eval()
 
