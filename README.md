@@ -151,7 +151,7 @@ This repo includes automated dataset preparation.
 ./setup_dataset_env.sh
 ```
 
-Installs host-side dependencies in `.venv-datasets` (`numpy`, `pillow`) used by dataset scripts.
+Installs host-side dependencies in `.venv-datasets` (`numpy`, `pillow`) used by dataset scripts. Requires [uv](https://docs.astral.sh/uv/getting-started/installation/) on the host (`brew install uv`).
 
 ### Download commands
 
@@ -915,10 +915,9 @@ conda install -y pytorch torchvision -c pytorch
 conda install -y numpy scikit-image
 conda install -y -c anaconda cmake
 conda install -y -c conda-forge ffmpeg
-pip install svgwrite svgpathtools cssutils numba torch-tools scikit-fmm easydict visdom timm lpips tqdm
-pip install opencv-python==4.5.4.60
-# Optional: required for automatic weight download from Hugging Face
-pip install huggingface_hub
+conda install -y -c conda-forge uv
+# installs the `runtime` group of pyproject.toml (everything below, incl. opencv-python==4.5.4.60 and huggingface_hub)
+uv pip install --only-binary safetensors --group runtime
 ```
 
 #### 2) Build diffvg
@@ -957,7 +956,7 @@ from the default Hugging Face repo `JTUplayer/SuperSVG`.
 Install the dependency first:
 
 ```bash
-pip install huggingface_hub
+uv pip install huggingface_hub
 ```
 
 You can also override the source repo:
@@ -1042,7 +1041,7 @@ If you use the original SuperSVG idea, please cite the official paper/repository
 ```bash
 docker build -f Dockerfile.mamba -t supersvg-smoke .
 docker run --rm -e SUPERSVG_REQUIRE_RUNTIME=1 --entrypoint micromamba supersvg-smoke \
-  run -n live bash -c "pip install pytest && python -m pytest -m 'smoke and not gpu and not live'"
+  run -n live bash -c "uv pip install pytest && python -m pytest -m 'smoke and not gpu and not live'"
 ```
 
   `SUPERSVG_REQUIRE_RUNTIME=1` turns a missing dependency into a failure instead of a skip (CI sets it).

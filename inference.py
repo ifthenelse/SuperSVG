@@ -68,7 +68,7 @@ def _download_weight_from_hf(filename: str, hf_repo_id: str) -> Path:
     except ImportError as exc:
         raise ImportError(
             "huggingface_hub is required for automatic checkpoint download. "
-            "Install it with: pip install huggingface_hub"
+            "Install it with: uv pip install huggingface_hub"
         ) from exc
 
     remote_path = f"{HF_WEIGHTS_PREFIX}/{filename}"

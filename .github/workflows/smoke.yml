@@ -38,7 +38,7 @@ jobs:
       - name: Run CPU smoke tests inside the image
         run: |
           docker run --rm -e SUPERSVG_REQUIRE_RUNTIME=1 --entrypoint micromamba supersvg-smoke:ci \
-            run -n live bash -c "pip install --quiet pytest && python -m pytest -m 'smoke and not gpu and not live' -p no:cacheprovider"
+            run -n live bash -c "uv pip install --quiet pytest && python -m pytest -m 'smoke and not gpu and not live' -p no:cacheprovider"
 
   smoke-gpu:
     if: github.event_name == 'workflow_dispatch' && inputs.run_gpu
@@ -51,4 +51,4 @@ jobs:
       - name: Run the end-to-end test on the GPU (downloads weights)
         run: |
           docker run --rm --gpus all -e SUPERSVG_REQUIRE_RUNTIME=1 -e SUPERSVG_RUN_LIVE=1 --entrypoint micromamba supersvg-smoke:gpu \
-            run -n live bash -c "pip install --quiet pytest && python -m pytest -m 'gpu and live' -p no:cacheprovider"
+            run -n live bash -c "uv pip install --quiet pytest && python -m pytest -m 'gpu and live' -p no:cacheprovider"
