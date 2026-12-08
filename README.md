@@ -915,7 +915,7 @@ conda install -y pytorch torchvision -c pytorch
 conda install -y numpy scikit-image
 conda install -y -c anaconda cmake
 conda install -y -c conda-forge ffmpeg
-pip install svgwrite svgpathtools cssutils numba torch-tools scikit-fmm easydict visdom
+pip install svgwrite svgpathtools cssutils numba torch-tools scikit-fmm easydict visdom timm lpips tqdm
 pip install opencv-python==4.5.4.60
 # Optional: required for automatic weight download from Hugging Face
 pip install huggingface_hub
@@ -1031,6 +1031,24 @@ If you use the original SuperSVG idea, please cite the official paper/repository
   year={2024}
 }
 ```
+
+---
+
+## 11) CI, smoke tests and repository governance
+
+- **Workflows** (`.github/workflows/`): `CI` runs `scripts/verify`; `Smoke` builds `Dockerfile.mamba` and runs the smoke tests inside it; `Dependency review` blocks high-severity vulnerable dependencies on pull requests. `Smoke` also runs weekly to catch upstream package drift.
+- **Smoke tests** (`tests/test_smoke.py`, CPU, offline): every runtime module imports, DiffVG renders and differentiates on CPU, the coarse encoder runs a forward pass and round-trips a checkpoint, and the `inference.py` helpers behave. Run them in the image:
+
+```bash
+docker build -f Dockerfile.mamba -t supersvg-smoke .
+docker run --rm -e SUPERSVG_REQUIRE_RUNTIME=1 --entrypoint micromamba supersvg-smoke \
+  run -n live bash -c "pip install pytest && python -m pytest -m 'smoke and not gpu and not live'"
+```
+
+  `SUPERSVG_REQUIRE_RUNTIME=1` turns a missing dependency into a failure instead of a skip (CI sets it).
+- **GPU end-to-end test** (opt-in): `-m "gpu and live"` with `SUPERSVG_RUN_LIVE=1` downloads the pretrained weights and runs `inference.py` on a CUDA device. In CI it runs only from a manual `Smoke` dispatch with `run_gpu` on a self-hosted runner labelled `gpu`.
+- **Why not more on CPU:** the rendering path hard-codes `.cuda()` and `set_use_gpu(True)` (for example `models/attn_painter_superpixel.py`, `util/SVR_render.py`), so the full model cannot run on a CPU runner.
+- **Governance:** `master` is protected by a ruleset (pull request required, required checks, no force-push or deletion); owners are in `.github/CODEOWNERS`; vulnerabilities go through private vulnerability reporting (see `SECURITY.md`).
 
 ---
 

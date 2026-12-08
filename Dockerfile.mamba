@@ -31,6 +31,7 @@ RUN micromamba run -n live pip install \
     torch torchvision --index-url https://download.pytorch.org/whl/cpu && \
     micromamba run -n live pip install \
     svgwrite svgpathtools cssutils numba torch-tools scikit-fmm easydict visdom \
+    timm lpips tqdm huggingface_hub \
     "opencv-python==4.5.4.60"
 
 # ---------- build pydiffvg --------------------------------------------------
