@@ -299,3 +299,4 @@ BUILD/
 .claude/worktrees/
 .claude/skills/
 .agents/skills/
+.aider-desk/skills/
