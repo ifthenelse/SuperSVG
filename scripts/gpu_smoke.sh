@@ -32,10 +32,9 @@ export PATH="$HOME/.local/bin:$PATH"
 
 STAGE=python-deps; stage "$STAGE"
 # --python 3.14: the version CI validates (requires-python alone would let uv pick a newer one).
-# scikit-image is installed by Dockerfile.mamba through conda but is not in the `runtime` group.
 # setuptools/wheel are absent from a uv venv; cmake from PyPI because apt's 3.28 predates Python 3.14.
 uv sync --locked --python 3.14 --group runtime --group dev
-uv pip install --python .venv/bin/python setuptools wheel scikit-image cmake
+uv pip install --python .venv/bin/python setuptools wheel cmake
 export PATH="$PWD/.venv/bin:$PATH"
 uv run --no-sync python -c "import torch; assert torch.cuda.is_available(), 'torch cannot see the GPU'; print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))"
 
