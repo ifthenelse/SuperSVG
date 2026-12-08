@@ -497,6 +497,8 @@ If you override `PERSIST_ROOT`, check that location instead.
 
 Terminate or stop the pod in RunPod UI to avoid idle charges.
 
+To let Claude Code manage pods through the `runpod` MCP server (`.mcp.json`), with spend guardrails, see `docs/runbooks/runpod-agent-runs.md`.
+
 ### RunPod container-mode note
 
 If shell prompt looks like `root@<container-id>`, you are in container mode. `systemd` and `docker restart` commands may fail; this is expected. The setup script already handles this mode and falls back to direct `micromamba` execution when needed.
