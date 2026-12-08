@@ -18,7 +18,7 @@ from pathlib import Path
 
 import torch
 import torch.distributed as dist
-from torch._six import inf
+from math import inf  # torch._six was removed from torch
 
 
 class SmoothedValue(object):
