@@ -42,7 +42,7 @@ def train_one_epoch(model: torch.nn.Module,
         else:
             scheduler.step(data_iter_step / len(data_loader) + epoch)
 
-        with torch.cuda.amp.autocast():
+        with torch.amp.autocast(device.type):
             if args.distributed:
                 loss,kwargs=model.module.loss(imgs,mask=masks,epoch_id=epoch_id)
             else:
@@ -55,7 +55,7 @@ def train_one_epoch(model: torch.nn.Module,
             print("Loss is {}, stopping training".format(loss_value))
             sys.exit(1)
         loss /= accum_iter
-        t1 = time.time()
+        t1 = time.time()  # noqa: F841
         if args.distributed:
             loss_scaler(loss, optimizer, parameters=model.module.encoder.parameters(),
                         update_grad=(data_iter_step + 1) % accum_iter == 0)
@@ -65,7 +65,8 @@ def train_one_epoch(model: torch.nn.Module,
         if (data_iter_step + 1) % accum_iter == 0:
             optimizer.zero_grad()
 
-        torch.cuda.synchronize()
+        if device.type == "cuda":
+            torch.cuda.synchronize()
 
 
         lr = optimizer.param_groups[0]["lr"]
@@ -91,7 +92,7 @@ def train_one_epoch(model: torch.nn.Module,
 @torch.no_grad()
 def evaluate(model, images,masks, log_writer, args, epoch_id,wandb):
     model.eval()
-    with torch.cuda.amp.autocast():
+    with torch.amp.autocast(images.device.type):
         output, gt = model(images,masks,num=128)
     os.makedirs(args.log_dir + '/imgs', exist_ok=True)
     save_image(torch.cat([output[:8, :3, :, :], gt[:8]], dim=0), args.log_dir + '/imgs/%d.jpg' % epoch_id, nrow=8,

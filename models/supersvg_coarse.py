@@ -10,7 +10,7 @@ from util import mophology
 channel_mean = torch.tensor([0.485, 0.456, 0.406])
 channel_std = torch.tensor([0.229, 0.224, 0.225])
 pydiffvg.set_print_timing(False)
-pydiffvg.set_use_gpu(True)
+pydiffvg.set_use_gpu(torch.cuda.is_available())
 MEAN = [-mean / std for mean, std in zip(channel_mean, channel_std)]
 STD = [1 / std for std in channel_std]
 torch.multiprocessing.set_start_method('spawn', force=True)
@@ -23,7 +23,7 @@ class SuperSVG_coarse(nn.Module):
         self.path_num = path_num
         self.encoder = Coarse_model(stroke_num=stroke_num, stroke_dim=path_num * 6 + 3,control_num=control_num,self_attn_depth=self_attn_depth,num_loss=num_loss)
         self.stroke_num = stroke_num
-        self.device = 'cuda'
+        self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
         self.render = SVR_render.SVGObject(size=(width, width))
         self.width = width
         self.loss_fn_vgg = None
