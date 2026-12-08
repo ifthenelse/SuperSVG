@@ -451,6 +451,10 @@ git clone git@github.com:ifthenelse/SuperSVG.git
 cd SuperSVG
 ```
 
+> **DINO weights.** `models/encoder.py` and `models/refine_encoder.py` load `weights/dino_deitsmall16_pretrain.pth` (Meta's DINO ViT-S/16, 87 MB). Nothing downloads it: fetch it once with
+> `mkdir -p weights && curl -fsSL -o weights/dino_deitsmall16_pretrain.pth https://dl.fbaipublicfiles.com/dino/dino_deitsmall16_pretrain/dino_deitsmall16_pretrain.pth`.
+> `coarse.pt` and `refine.pt` are downloaded from Hugging Face on first inference.
+
 ### Step 4 — Run one-time machine setup
 
 ```bash

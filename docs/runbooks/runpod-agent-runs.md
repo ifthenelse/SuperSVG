@@ -22,6 +22,9 @@ Owner: @ifthenelse. Applies to Claude Code using the `runpod` MCP server declare
 3. Verify artifacts under `/workspace/{output_coarse,logs,checkpoints}` before stopping; they are lost on terminate unless on a network volume.
 4. Stop or terminate the pod, then `list-pods` to confirm none is running and `get-balance` to report the cost.
 
+## Reference run: `scripts/gpu_smoke.sh`
+First validated on 2026-12-08: RTX A4000 (16 GB, secure cloud, 0.25 USD/h), image `nvidia/cuda:13.0.2-devel-ubuntu24.04`, torch 2.15.0 (CUDA 13.2), Python 3.14. All stages passed: GPU visible, dependencies, 21 smoke tests with the full runtime, DiffVG CUDA build, GPU inference end to end with the real weights (`weights_only=True`), 1 training epoch. Total cost 0.17 USD including about 20 minutes lost to the setup problems fixed in the script; a clean run should take about 15 minutes. The container disk is wiped on terminate, so each run re-downloads about 5 GB of wheels. The stock CUDA image has no `curl`, so the pod start command installs it first (see the script header).
+
 ## Verification and rollback
 - Verify: `get-balance` before and after; `list-pods` returns an empty list at the end.
 - Rollback / emergency stop: `pod-action` stop or `delete-pod` on the pod id; if the agent is unavailable, stop the pod in the RunPod console. Revoke the key in the console if it may be exposed.

@@ -11,6 +11,8 @@ rather than editing several version sources by hand. Format: [Keep a Changelog](
 - Pip updates in Dependabot, real CODEOWNERS and private vulnerability reporting in SECURITY.md.
 
 ### Changed
+- `DiffVG/CMakeLists.txt` (minimal patches, needed for CUDA 13 and for Python from `uv`): `Interpreter` component in `find_package(Python)`, the deprecated `PythonLibs` lookup replaced by the already-found `Python_INCLUDE_DIRS`, C++11 -> C++17 (CCCL in CUDA 13 requires it).
+- `scripts/gpu_smoke.sh` pins Python 3.14 (the version CI validates; `requires-python` alone lets `uv` pick a newer one) and is fixed after the first real GPU run (see `docs/runbooks/runpod-agent-runs.md`).
 - Python packages are installed with `uv` instead of `pip` (runtime image, dataset venv, Lambda Labs setup, CI, docs); dependencies are declared in `pyproject.toml` with a committed `uv.lock`, and Dependabot tracks the `uv` ecosystem. No package versions or the Python version changed.
 - Python 3.7 -> 3.14 (runtime image (now with conda `libstdcxx-ng` first on `LD_LIBRARY_PATH`), `requires-python`, Lambda Labs setup, docs). `DiffVG/pybind11` updated 2.6.dev0 -> 3.1.0 so DiffVG compiles; `opencv-python` 4.5.4.60 -> 4.14.0.94 (no 3.14 wheel for the old pin); the `visdom` build-dependency override and `--only-binary safetensors` were removed as obsolete; Lambda Labs setup installs torch from PyPI instead of the cu117/cu121 index.
 - All dependencies upgraded to their latest releases on Python 3.14: `opencv-python` 4.14.0.94 -> 5.1.0.95, `timm` 1.0.31 -> 1.0.32 (lock), `uv` 0.11.32 -> 0.13.13 and `micromamba` 1.5.8 -> 2.10.0 in `Dockerfile.mamba`. Lambda Labs setup installs the `runtime` group instead of an unpinned list with `timm==0.6.13`.
