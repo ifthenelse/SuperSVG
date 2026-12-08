@@ -294,7 +294,25 @@ BUILD/
 
 # AWS keys
 *.pem
-*.keysupersvg-instance.txt
+*.key
+supersvg-instance.txt
+
+# --- Added from upstream sjtuplayer/SuperSVG ---
+output/
+test_images/
+weights/
+*.safetensors
+.ipynb_checkpoints/
+diffvg/build/
+diffvg/dist/
+diffvg/diffvg.egg-info/
+diffvg/compile_commands.json
+diffvg/apps/results/
+diffvg/apps/files/
+*.dylib
+*.dll
+*.pyd
+
 # Added by create-code-workspace 4.5.1
 .claude/worktrees/
 .claude/skills/
