@@ -8,10 +8,24 @@ from pathlib import Path
 
 import torch
 import torch.backends.cudnn as cudnn
-from torch.utils.tensorboard import SummaryWriter
+try:
+    from torch.utils.tensorboard import SummaryWriter
+except ImportError:  # tensorboard is optional and not in the runtime image
+    print("WARNING: tensorboard is not installed; scalar logging is disabled")
+
+    class SummaryWriter:  # no-op stand-in with the methods engine_coarse.py uses
+        def __init__(self, log_dir=None, **kwargs):
+            self.log_dir = log_dir
+
+        def add_scalar(self, *args, **kwargs):
+            pass
+
+        def flush(self):
+            pass
+
 import torchvision.transforms as transforms
 from torch.utils.data import Dataset
-import timm.optim.optim_factory as optim_factory
+from timm.optim import param_groups_weight_decay
 
 import util.misc as misc
 from util.misc import NativeScalerWithGradNormCount as NativeScaler
@@ -179,7 +193,7 @@ def main(args):
         model_without_ddp = model.module
 
     # following timm: set wd as 0 for bias and norm layers
-    param_groups = optim_factory.param_groups_weight_decay(model_without_ddp.encoder, args.weight_decay)
+    param_groups = param_groups_weight_decay(model_without_ddp.encoder, args.weight_decay)
     optimizer = torch.optim.AdamW(param_groups, lr=args.lr, betas=(0.9, 0.95))
     loss_scaler = NativeScaler()
 
