@@ -1,0 +1,54 @@
+# Smoke tests: after any dependency, Python or model-code change, build the runtime image and
+# check that the model stack still imports, renders and runs a forward pass on CPU.
+# Deliberately no `paths:` filter, so the check always reports and can be a required status check.
+name: Smoke
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # weekly: catches upstream package drift without a PR
+  workflow_dispatch:
+    inputs:
+      run_gpu:
+        description: "Also run the end-to-end GPU test (needs a self-hosted runner labelled `gpu`)"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke-cpu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the runtime image (cached)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.mamba
+          load: true
+          tags: supersvg-smoke:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Run CPU smoke tests inside the image
+        run: |
+          docker run --rm -e SUPERSVG_REQUIRE_RUNTIME=1 --entrypoint micromamba supersvg-smoke:ci \
+            run -n live bash -c "pip install --quiet pytest && python -m pytest -m 'smoke and not gpu and not live' -p no:cacheprovider"
+
+  smoke-gpu:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_gpu
+    runs-on: [self-hosted, gpu]
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the runtime image
+        run: docker build -f Dockerfile.mamba -t supersvg-smoke:gpu .
+      - name: Run the end-to-end test on the GPU (downloads weights)
+        run: |
+          docker run --rm --gpus all -e SUPERSVG_REQUIRE_RUNTIME=1 -e SUPERSVG_RUN_LIVE=1 --entrypoint micromamba supersvg-smoke:gpu \
+            run -n live bash -c "pip install --quiet pytest && python -m pytest -m 'gpu and live' -p no:cacheprovider"
