@@ -24,7 +24,7 @@ import time
 channel_mean = torch.tensor([0.485, 0.456, 0.406])
 channel_std = torch.tensor([0.229, 0.224, 0.225])
 pydiffvg.set_print_timing(False)
-pydiffvg.set_use_gpu(True)
+pydiffvg.set_use_gpu(torch.cuda.is_available())
 MEAN = [-mean / std for mean, std in zip(channel_mean, channel_std)]
 STD = [1 / std for std in channel_std]
 torch.multiprocessing.set_start_method('spawn', force=True)
@@ -53,9 +53,9 @@ class DiffAddModel(nn.Module):
         super(DiffAddModel, self).__init__()
         self.fusion_conv = FusionConvNet(input_dim=9)
         self.add_canvas = add_canvas
-        self.diff_feature_extractor1 = timm.create_model('vit_small_patch16_224_dino', pretrained=False)
+        self.diff_feature_extractor1 = timm.create_model('vit_small_patch16_224.dino', pretrained=False)
         local_dino = Path(__file__).resolve().parents[1] / "weights" / "dino_deitsmall16_pretrain.pth"
-        self.diff_feature_extractor1.load_state_dict(torch.load(str(local_dino), map_location="cpu"))
+        self.diff_feature_extractor1.load_state_dict(torch.load(str(local_dino), map_location="cpu", weights_only=True))
         self.cross_attn_block = CrossAttentionBlock(x_dim=self.diff_feature_extractor1.embed_dim, y_dim=hidden_dim,
                                                     num_heads=min(stroke_num, 8))
         self.self_attn_blocks = nn.Sequential(*[

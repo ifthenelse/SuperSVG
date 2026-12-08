@@ -10,7 +10,12 @@ requires-python = ">=3.14"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "pre-commit>=4.7.0",
+    "pyright>=1.1.414",
+    "pytest",
+    "ruff>=0.17.6",
+]
 runtime = [
     "torch",
     "torchvision",
@@ -32,3 +37,24 @@ runtime = [
 [tool.uv]
 package = false
 default-groups = ["dev"]
+
+# Lint/format/type scope is deliberately narrow: the legacy code is not clean and AGENTS.md forbids
+# reformatting unrelated code. To widen coverage, add paths to `include` (ruff: drop entries from
+# `extend-exclude`/`format.exclude`, pyright: add to `include`) and fix what shows up.
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+extend-exclude = ["DiffVG", "models", "util", "imgs", "assets", "docs", "weights"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B"]
+
+[tool.ruff.format]
+# Touched-but-legacy files are linted, not reformatted.
+exclude = ["main_coarse.py", "engine_coarse.py", "inference.py"]
+
+[tool.pyright]
+include = ["tests"]
+exclude = ["DiffVG"]
+pythonVersion = "3.14"
+typeCheckingMode = "standard"

@@ -191,9 +191,9 @@ class StrokeAttentionPredictor(nn.Module):
     '''
     def __init__(self, stroke_num=512, stroke_dim=13, self_attn_depth=1,control_num=False,num_loss=False,init=False,supersvg_version=False):
         super(StrokeAttentionPredictor, self).__init__()
-        self.feature_extractor = timm.create_model('vit_small_patch16_224_dino', pretrained=False)
+        self.feature_extractor = timm.create_model('vit_small_patch16_224.dino', pretrained=False)
         local_dino = Path(__file__).resolve().parents[1] / "weights" / "dino_deitsmall16_pretrain.pth"
-        self.feature_extractor.load_state_dict(torch.load(str(local_dino), map_location="cpu"))
+        self.feature_extractor.load_state_dict(torch.load(str(local_dino), map_location="cpu", weights_only=True))
         if num_loss:   #only coarse model has num loss
             self.stroke_head = StrokeAttentionHead_coarse(stroke_num=stroke_num, stroke_dim=stroke_dim,
                                                    encoder_embed_dim=self.feature_extractor.embed_dim,
@@ -237,8 +237,8 @@ class StrokeAttentionPredictor_autoregression(nn.Module):
     '''
     def __init__(self, stroke_num=512, stroke_dim=13, self_attn_depth=1,control_num=False):
         super(StrokeAttentionPredictor_autoregression, self).__init__()
-        #self.feature_extractor1 = timm.create_model('vit_small_patch16_224_dino', pretrained=False)
-        # self.feature_extractor2 = timm.create_model('vit_small_patch16_224_dino', pretrained=False)
+        #self.feature_extractor1 = timm.create_model('vit_small_patch16_224.dino', pretrained=False)
+        # self.feature_extractor2 = timm.create_model('vit_small_patch16_224.dino', pretrained=False)
         # #self.stroke_head1 = StrokeAttentionHead(stroke_num=stroke_num, stroke_dim=stroke_dim, encoder_embed_dim=self.feature_extractor1.embed_dim, self_attn_depth=self_attn_depth,control_num=control_num)
         # self.stroke_head2 = StrokeAttentionHead(stroke_num=stroke_num, stroke_dim=stroke_dim,
         #                                        encoder_embed_dim=self.feature_extractor2.embed_dim,
@@ -302,7 +302,7 @@ class tmp_encoder(nn.Module):
         self.stroke_num=stroke_num
         self.resize_224 = transforms.Resize((224, 224))
         if stage==0:
-            self.feature_extractor = timm.create_model('vit_small_patch16_224_dino', pretrained=False)
+            self.feature_extractor = timm.create_model('vit_small_patch16_224.dino', pretrained=False)
             self.stroke_head = StrokeAttentionHead(stroke_num=stroke_num, stroke_dim=stroke_dim,
                                                    encoder_embed_dim=self.feature_extractor.embed_dim,
                                                    self_attn_depth=self_attn_depth, control_num=control_num,num_loss=num_loss)
@@ -317,7 +317,7 @@ class tmp_encoder(nn.Module):
                 nn.ReLU(),
             )
             if not use_resnet:
-                self.feature_extractor = timm.create_model('vit_small_patch16_224_dino', pretrained=False)
+                self.feature_extractor = timm.create_model('vit_small_patch16_224.dino', pretrained=False)
                 self.stroke_head = StrokeAttentionHead(stroke_num=128, stroke_dim=stroke_dim,
                                                        encoder_embed_dim=self.feature_extractor.embed_dim,
                                                        self_attn_depth=self_attn_depth, control_num=control_num)
@@ -449,8 +449,8 @@ class Path_Transformer(nn.Module):
     '''
     def __init__(self, stroke_num=512, stroke_dim=13, self_attn_depth=1):
         super(Path_Transformer, self).__init__()
-        self.feature_extractor = timm.create_model('vit_small_patch16_224_dino', pretrained=False)
-        self.feature_extractor.load_state_dict(torch.load(str(DINO_CKPT_PATH), map_location="cpu"))
+        self.feature_extractor = timm.create_model('vit_small_patch16_224.dino', pretrained=False)
+        self.feature_extractor.load_state_dict(torch.load(str(DINO_CKPT_PATH), map_location="cpu", weights_only=True))
         print('feature dim',self.feature_extractor.embed_dim)
         self.stroke_head = Stroke_merge_head(stroke_num=stroke_num, stroke_dim=stroke_dim, encoder_embed_dim=self.feature_extractor.embed_dim, self_attn_depth=self_attn_depth)
         self.resize_224 = transforms.Resize((224, 224))

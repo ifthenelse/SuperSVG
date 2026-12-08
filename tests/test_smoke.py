@@ -5,6 +5,7 @@ pipeline (CUDA, pretrained weights) is covered by the opt-in tests at the bottom
 """
 
 import os
+import sys
 
 import pytest
 
@@ -81,10 +82,42 @@ def test_coarse_encoder_state_dict_round_trip(require, tmp_path):
     path = tmp_path / "coarse.pt"
     torch.save(model.state_dict(), path)
     clone = encoder.Coarse_model(stroke_num=8, stroke_dim=27, self_attn_depth=1)
-    clone.load_state_dict(torch.load(path, map_location="cpu"))
+    clone.load_state_dict(
+        torch.load(path, map_location="cpu", weights_only=True)
+    )  # the repo's loaders use weights_only=True
 
-    for (name, a), (_, b) in zip(model.state_dict().items(), clone.state_dict().items()):
+    for (name, a), (_, b) in zip(model.state_dict().items(), clone.state_dict().items(), strict=True):
         assert torch.equal(a, b), name
+
+
+def test_refine_checkpoint_format_loads_with_weights_only(require, tmp_path):
+    torch = require("torch")
+    inference = require("inference")
+
+    path = tmp_path / "refine.pt"
+    torch.save({"model_state_dict": {"refine.w": torch.ones(2)}}, path)
+    raw = torch.load(path, map_location="cpu", weights_only=True)
+    assert set(inference._convert_refine_ckpt_keys(inference._extract_state_dict(raw))) == {"coarse.w"}
+
+
+def test_training_entry_point_works_without_tensorboard(require, monkeypatch):
+    require("torch")
+    monkeypatch.setitem(sys.modules, "torch.utils.tensorboard", None)  # makes the import raise ImportError
+    monkeypatch.delitem(sys.modules, "main_coarse", raising=False)
+    main_coarse = require("main_coarse")
+
+    writer = main_coarse.SummaryWriter(log_dir="x")
+    writer.add_scalar("loss", 1.0, 0)
+    writer.flush()
+    assert writer.log_dir == "x"
+
+
+def test_model_code_selects_device_without_cuda(require):
+    torch = require("torch")
+    pydiffvg = require("pydiffvg")
+    require("models.supersvg_coarse")  # sets the pydiffvg device at import time
+
+    assert pydiffvg.get_use_gpu() == torch.cuda.is_available()
 
 
 def test_inference_helpers(require, tmp_path):
@@ -115,13 +148,15 @@ def test_inference_helpers(require, tmp_path):
 
 @pytest.mark.gpu
 @pytest.mark.live
-@pytest.mark.skipif(os.environ.get("SUPERSVG_RUN_LIVE") != "1", reason="set SUPERSVG_RUN_LIVE=1 to download weights and run")
+@pytest.mark.skipif(
+    os.environ.get("SUPERSVG_RUN_LIVE") != "1", reason="set SUPERSVG_RUN_LIVE=1 to download weights and run"
+)
 def test_inference_end_to_end_on_gpu(require, tmp_path):
     torch = require("torch")
     inference = require("inference")
     if not torch.cuda.is_available():
         pytest.skip("CUDA is not available")
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw  # pyright: ignore[reportMissingImports]  # runtime-only dependency
 
     image = Image.new("RGB", (256, 256), "white")
     draw = ImageDraw.Draw(image)
@@ -129,7 +164,16 @@ def test_inference_end_to_end_on_gpu(require, tmp_path):
     image.save(tmp_path / "in.png")
 
     args = inference.get_args_parser().parse_args(
-        ["--input_path", str(tmp_path / "in.png"), "--output_dir", str(tmp_path / "out"), "--path_num", "128", "--device", "cuda"]
+        [
+            "--input_path",
+            str(tmp_path / "in.png"),
+            "--output_dir",
+            str(tmp_path / "out"),
+            "--path_num",
+            "128",
+            "--device",
+            "cuda",
+        ]
     )
     inference.main(args)
 

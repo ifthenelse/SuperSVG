@@ -8,6 +8,11 @@ Applies to humans and coding agents alike.
 3. Run `scripts/verify` locally. CI runs the same command and is the authoritative gate.
 4. Open a pull request: shared and production code enters only through a PR with required checks.
 
+## Lint, format and types
+`scripts/verify` runs `ruff check`, `ruff format --check` and `pyright` (versions pinned in `uv.lock`, `dev` group).
+Scope is intentionally narrow (`tests/` and the entry-point scripts; legacy `models/` and `util/` are excluded, and `main_coarse.py`, `engine_coarse.py`, `inference.py` are linted but not reformatted). To widen it, edit `[tool.ruff]` / `[tool.pyright]` in `pyproject.toml`.
+Optional git hook: `uv run pre-commit install` (runs the same checks before each commit; CI does not depend on it).
+
 ## Commit convention
 Conventional Commits, see `.gitmessage.txt`: `type(scope)!: description`.
 Enable the template once: `git config commit.template .gitmessage.txt`.
