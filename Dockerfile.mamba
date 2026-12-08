@@ -23,9 +23,12 @@ RUN micromamba create -n live -c conda-forge python=3.14 -y && \
 ARG MAMBA_DOCKERFILE_ACTIVATE=1
 
 # Install conda packages exactly as specified in README
-RUN micromamba install -n live -c conda-forge numpy scikit-image -y && \
+RUN micromamba install -n live -c conda-forge numpy scikit-image libstdcxx-ng -y && \
     micromamba install -n live -c conda-forge "cmake>=3.15" -y && \
     micromamba install -n live -c conda-forge ffmpeg -y
+
+# The base image's system libstdc++ is older than the one current scipy/torch wheels need; prefer the env's.
+ENV LD_LIBRARY_PATH=/opt/conda/envs/live/lib
 
 # Install uv (pinned) and point it at the conda env's interpreter (Python 3.14).
 COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /usr/local/bin/uv
