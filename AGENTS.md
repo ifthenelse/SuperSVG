@@ -6,13 +6,22 @@
 - Purpose and non-goals: `intent.md`. Architecture: `docs/architecture.md`. Decisions: `docs/adr/`.
 
 ## Stack
-- Language-neutral repository; see README.md.
+- PyTorch + vendored DiffVG (C++/CUDA, avoid editing `DiffVG/`) for superpixel-based SVG synthesis; Docker, dataset and cloud-GPU tooling. See README.md.
+- `README.md` is the source of truth for setup, runtime, datasets and cloud ops; update it in the same change as any script, command or path change. `QUICK_START.md`, `DOCKER_SETUP_GUIDE.md`, `DOCKER_SOLUTION.md`, `DATASETS.md`, `EXTERNAL_STORAGE.md`, `CLOUD_SETUP_README.md` are redirect stubs: never add procedures to them.
+
+## Layout
+- `main_coarse.py` / `engine_coarse.py`: coarse-model training entry point (`--data_path` required) and train/eval loops. `models/`, `util/`: model and helpers.
+- `Dockerfile.mamba`, `docker-compose.yml`: canonical runtime (pinned `linux/amd64`; slow under emulation on Apple Silicon). `docker-run.sh`: wrapper CLI.
+- `download_datasets.sh`, `setup_dataset_env.sh`: dataset prep (host venv `.venv-datasets`). `setup-aws-ec2.sh`, `launch-aws-ec2.sh`, `setup-lambda-labs.sh`, `choose-platform.sh`: cloud setup.
 
 ## Commands
 - Verify everything: `scripts/verify`
+- `./docker-run.sh build`; `./docker-run.sh download test|quickdraw|icons|all` (incremental)
+- `./docker-run.sh test ./input 16` (1-epoch smoke test); `./docker-run.sh train ./input <epochs> <batch> <lr>` (`DATA_PATH=...` overrides the dataset dir)
+- `./docker-run.sh daemon|logs|stop` for background runs
 
 ## Verification
-- Run `scripts/verify` before handing work back; it must pass. CI runs the same command and is the authoritative gate.
+- Run `scripts/verify` and, for training-path changes, the `test` smoke run before handing work back; both must pass. CI runs the same command and is the authoritative gate.
 - Add or update tests for behaviour you change. Live or state-changing tests must be opt-in.
 
 ## Constraints
@@ -26,3 +35,8 @@ schema or public contract, deleting files, touching secrets or credentials, push
 
 ## Hand-off
 Summarise what changed and why, which checks you ran with their result, and any open risk or follow-up.
+
+## Gotchas
+- Container volumes: `/data` (dataset), `/workspace/{output_coarse,logs,checkpoints}`.
+- Training needs a CUDA GPU (16+ GB VRAM); local runs are only sanity checks. The dataset must contain images (the train script validates this).
+- Claude Code does not read `.env`: `mise` loads it (see `mise.toml`) so `${RUNPOD_API_KEY}` in `.mcp.json` expands.
