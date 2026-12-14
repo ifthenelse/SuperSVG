@@ -43,3 +43,17 @@ Summarise what changed and why, which checks you ran with their result, and any 
 - Container volumes: `/data` (dataset), `/workspace/{output_coarse,logs,checkpoints}`.
 - Training needs a CUDA GPU (16+ GB VRAM); local runs are only sanity checks. The dataset must contain images (the train script validates this).
 - Claude Code does not read `.env`: `mise` loads it (see `mise.toml`) so `${RUNPOD_API_KEY}` in `.mcp.json` expands.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues (`gh` CLI). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-label vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
