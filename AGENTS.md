@@ -29,6 +29,11 @@
 - Do not reformat unrelated code. Do not edit generated files, lockfiles by hand, or the single version source.
 - Never commit secrets or `.env` files. `.env.example` holds names and safe placeholders only.
 
+## Pull requests
+- Merge with Squash and merge.
+- Delete the branch automatically once its PR is merged.
+- Keep fixing the PR until all its non-skipped checks pass; do not merge before.
+
 ## Approval boundaries
 Ask the user before: adding or upgrading a dependency, changing CI/CD or infrastructure, changing a data
 schema or public contract, deleting files, touching secrets or credentials, pushing or opening a PR.
