@@ -3,7 +3,10 @@
     "deny": [
       "Read(./.env)",
       "Read(./.env.local)",
-      "Read(./.env.*.local)"
+      "Read(./.env.*.local)",
+      "Edit(./DiffVG/**)",
+      "Edit(./uv.lock)",
+      "Edit(./skills-lock.json)"
     ]
   },
   "hooks": {
@@ -14,6 +17,17 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/restore-skills.mjs\""
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PROJECT_DIR}/.claude/hooks/ruff-fix.mjs\""
           }
         ]
       }
