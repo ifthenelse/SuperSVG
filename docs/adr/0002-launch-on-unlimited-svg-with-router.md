@@ -1,6 +1,6 @@
 # 0002. Launch on Unlimited SVG behind an image-type router
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-19
 
 ## Context
@@ -22,4 +22,4 @@ SuperSVG's code and weights have no commercial license (see `docs/legal/supersvg
 - Wait for the authors' answer: blocks the launch on a reply that may not come.
 
 ## Consequences
-Launch speed depends on the Baidu license check and a measured GPU cost per image. Differentiation against Baidu's own hosted service rests on the designer-focused workflow, privacy and measured quality, not on the model. Open items: fingerprinting legal basis, counsel for terms and privacy, GPU provider and price approval. The decision stays proposed until the product owner confirms it.
+Launch speed depends on the Baidu license check and a measured GPU cost per image. Differentiation against Baidu's own hosted service rests on the designer-focused workflow, privacy and measured quality, not on the model. Open items: fingerprinting legal basis, counsel for terms and privacy, GPU provider and price approval. Confirmed by the product owner on 2026-12-19.
