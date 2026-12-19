@@ -1061,6 +1061,13 @@ docker run --rm -e SUPERSVG_REQUIRE_RUNTIME=1 --entrypoint micromamba supersvg-s
 
 ---
 
+## 12) Benchmarks
+
+Comparisons against other image-to-SVG systems live in [`benchmarks/`](benchmarks/README.md): scripts, one dated folder per run with a
+report, per-image CSV and run metadata. The latest, against Baidu's Unlimited SVG, is
+[2026-12-19](benchmarks/unlimited-vs-supersvg/results/2026-12-19/REPORT.md) (SuperSVG: 25.1 vs 18.4 dB PSNR, about 3 s vs 3 min per image,
+LPIPS tied; Unlimited SVG's files are about 27x smaller). GPU runs follow `docs/runbooks/runpod-agent-runs.md`.
+
 ## Appendices
 
 ### A) Most-used commands
