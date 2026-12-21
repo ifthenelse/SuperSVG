@@ -4,7 +4,7 @@
 - Date: 2026-12-19
 
 ## Context
-Launch engine: Baidu Unlimited SVG (ADR 0002). Measured on one RunPod RTX A5000 (24 GB, pod at 0.27 USD/h): 19 of 20 images converted, median 137 s, mean 168 s, range 20 to 481 s, one malformed SVG after 580 s. Single-image decode, so more GPUs add throughput, not speed per image. Not measured: quality scores, any other GPU, vLLM or batching.
+Launch engine: Baidu Unlimited SVG (ADR 0002). Measured on one RunPod RTX A5000 (24 GB, pod at 0.27 USD/h): 19 of 20 images converted, median 137 s, mean 168 s, range 20 to 481 s, one malformed SVG after 580 s. Single-image decode, so more GPUs add throughput, not speed per image. The same 20 images on an RTX 4090 pod (0.89 USD/h) gave median 154.6 s and mean 171.5 s for 19 successes, so no speed-up; the same image (art-001) failed again after 680 s; model load took 35 s. Not measured: quality scores, vLLM or batching, a real serverless endpoint.
 
 Demand is unknown, so capacity must scale from zero to a few workers without a fixed monthly bill, with the control plane on Cloudflare (`intent.md`) and EU data handling as a selling point.
 
@@ -30,5 +30,5 @@ Use a RunPod Serverless queue endpoint (flex workers, scale to zero) for launch,
 - Cost per image on Serverless is about 0.029 USD at the median 137 s and 0.035 USD at the mean 168 s, roughly 2.8 times the pod rate, still under 4 percent of a 0.99 USD price. Three free conversions cost about 0.09 to 0.11 USD per free user.
 - Break-even against an always-on A5000 pod: 0.27 / 0.75, so about 36 percent utilization, about 9 images per hour or 226 per day on one GPU.
 - Serverless does not make an image faster. Per-image wait stays 20 s (text, icons) to 8 minutes (photos, scenes); scaling only keeps the queue short. One worker handles about 26 median images per hour.
-- A faster GPU or vLLM may cut the wait. Test an RTX 4090 worker (1.34 USD/h) and the model card's vLLM recipe before promising times; a 4090 that is 2 times faster costs about the same per image and halves the wait.
+- A faster GPU does not cut the wait: the 4090 was no faster than the A5000 and cost about 0.038 USD per image at the median on pod rates against 0.010 USD. Use the cheapest 24 GB class. Software is the lever to test: the model card's vLLM recipe, shorter output limits, smaller inputs for simple images. Do not promise times before that.
 - Open: cold start and queue delay on a real endpoint (not measured), RunPod DPA and EU region, concurrency cap versus the 80 USD per hour account limit, quality benchmark of the engine (separate plan).
