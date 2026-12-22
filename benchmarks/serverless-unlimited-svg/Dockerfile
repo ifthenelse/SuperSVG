@@ -4,6 +4,8 @@ FROM python:3.12-slim
 ENV HF_HOME=/models VLLM_USE_V2_MODEL_RUNNER=0 TRITON_ALLOW_NON_CONSTEXPR_GLOBALS=1 \
     VLLM_USE_FLASHINFER_SAMPLER=0 \
     LD_LIBRARY_PATH=/usr/local/lib/python3.12/site-packages/nvidia/cudnn/lib
+# Triton compiles a small C stub at engine start; the slim image has no compiler.
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir vllm==0.33.0 torch==2.14.0 nvidia-cudnn-cu13==9.24.0.43 \
     pillow==13.0.0 runpod==1.10.0
 # 2048x2048 image processor, no tiling (model card).
