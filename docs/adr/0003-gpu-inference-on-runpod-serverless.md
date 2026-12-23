@@ -13,13 +13,15 @@ Prices read from the RunPod pricing page on 2026-12-19: pods RTX A5000 0.27 USD/
 Serverless endpoint test (2026-12-22, queue endpoint, FlashBoot off, idle timeout 5 s, `benchmarks/serverless-unlimited-svg/`):
 - Sequence, one warm worker, 20 images: per job median 27.2 s, mean 46.0 s, max 174 s; all valid.
 - Cold start, one worker: 153 s total with the image cached on the host, 429 s on a fresh host (model server start 70 to 84 s of it).
-- Burst, 10 jobs on 3 workers: all valid in 243 s wall time; jobs took 149 to 237 s each, and even the first waited 94 s while workers started their model server (80 to 100 s).
+- Burst, 10 jobs on 3 workers: all valid in 243 s wall time; jobs took 149 to 237 s each, and even the first three waited 94 to 123 s although three workers showed ready at the start (cause not established). Three workers gave about 1.5 times the throughput of one.
+- FlashBoot on (second endpoint, 1 worker, same image, one cold job after gaps of 30 s, 60 s, 2 min, 5 min and 10 min): 4 of 5 jobs started in 1.9 to 2.4 s, one (2 min gap, other worker) paid the full 89 s; execution unchanged at about 53 s. FlashBoot is a best-effort cache, not a guarantee. A first run showed no gain (95 to 102 s every time) because the toggle had not been saved: check the console, the API field was the reliable signal.
 - Capacity: with 24 GB L4/A5000/3090 and the 6000 MIG slice only, two jobs got no worker in over 10 minutes. After adding the 4090 tier, workers started.
 - The worker image needs `gcc` and `libc6-dev` (Triton compiles at engine start).
-- Total test spend 0.61 USD.
+- Total spend of all serverless tests, including crashed attempts, idle workers and the FlashBoot runs: about 1.9 USD (balance 16.73 to 14.87 USD). The test endpoints were deleted afterwards.
 
 ## Decision
 Use a RunPod Serverless queue endpoint (flex workers, scale to zero) for launch, behind the Cloudflare control plane, with:
+- FlashBoot on (cold start about 2 s when the snapshot is hit, about 95 s when not);
 - a worker pool of several 24 GB GPU types (L4, A5000, 3090) so one type running out of stock does not stop the service (A5000 stock flickered during the benchmark);
 - the model weights baked into the image or on cached storage so cold start does not download them (downloads at start are billed);
 - execution timeout above 600 s with a hard cap, SVG validation before delivery, automatic credit refund on timeout or invalid output;
@@ -39,6 +41,6 @@ Use a RunPod Serverless queue endpoint (flex workers, scale to zero) for launch,
 - Break-even against an always-on A5000 pod: 0.27 / 0.75, so about 36 percent utilization, about 9 images per hour or 226 per day on one GPU.
 - Serverless itself does not make an image faster; vLLM does. Per-image wait with vLLM is 3 to 5 s (text, icons) up to 2.5 minutes (the slowest scene, 147 s), median 29 s, against 20 s to 8 minutes with Transformers. One worker handles about 120 median images per hour, or about 90 at the mean.
 - A faster GPU does not cut the wait: the 4090 was no faster than the A5000 with Transformers and cost about 0.038 USD per image at pod rates against 0.010 USD. Use the cheapest 24 GB class. vLLM's server start takes about 4 minutes (load, compile, CUDA graphs), so an endpoint should keep a worker warm or accept a slow first request; on the serverless endpoint a cold start took 153 to 429 s in total (above).
-- Cold start is the main launch risk: on a fresh host it exceeds the accepted wait of about 3 minutes, and 7 of 10 burst jobs took over 3 minutes.
+- Cold start is the main launch risk: with FlashBoot it was about 2 s in 4 of 5 tests, but without a snapshot or on a fresh host it exceeds the accepted wait of about 3 minutes, and 7 of 10 burst jobs took over 3 minutes.
 - Include the 4090 tier in the worker pool: the cheaper 24 GB types alone had no capacity during the test.
-- Open: FlashBoot and an always-on worker as cold-start fixes (not measured), batching within one worker, RunPod DPA and EU region, concurrency cap versus the 80 USD per hour account limit, quality benchmark of the engine (separate plan).
+- Open: an always-on worker as a cold-start fix (not measured), FlashBoot hit rate at real traffic, batching within one worker, RunPod DPA and EU region, concurrency cap versus the 80 USD per hour account limit, quality benchmark of the engine (separate plan).
