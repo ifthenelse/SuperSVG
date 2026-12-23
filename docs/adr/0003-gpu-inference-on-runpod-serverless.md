@@ -13,15 +13,15 @@ Prices read from the RunPod pricing page on 2026-12-19: pods RTX A5000 0.27 USD/
 Serverless endpoint test (2026-12-22, queue endpoint, FlashBoot off, idle timeout 5 s, `benchmarks/serverless-unlimited-svg/`):
 - Sequence, one warm worker, 20 images: per job median 27.2 s, mean 46.0 s, max 174 s; all valid.
 - Cold start, one worker: 153 s total with the image cached on the host, 429 s on a fresh host (model server start 70 to 84 s of it).
-- Burst, 10 jobs on 3 workers: all valid in 243 s wall time; jobs took 149 to 237 s each, and even the first waited 94 s while workers started their model server (80 to 100 s).
+- Burst, 10 jobs on 3 workers: all valid in 243 s wall time; jobs took 149 to 237 s each, and the first three waited 94 to 123 s (cause not established; model server start takes 80 to 100 s).
 - Capacity: with 24 GB L4/A5000/3090 and the 6000 MIG slice only, two jobs got no worker in over 10 minutes. After adding the 4090 tier, workers started.
 - The worker image needs `gcc` and `libc6-dev` (Triton compiles at engine start).
-- Total test spend about 0.80 USD.
+- Total spend of all serverless tests, FlashBoot runs included: about 1.9 USD (balance 16.73 to 14.87 USD).
 
 FlashBoot test (2026-12-22, same worker image, 1 worker, idle timeout 5 s, 4090 and 24 GB tiers, one job at a time, gaps of 30 s, 60 s, 2, 5 and 10 minutes between jobs):
 - Off: all 5 jobs waited 94 to 102 s before execution (about 150 s total).
 - On: 4 of 5 waited 1.9 to 2.4 s (55 to 57 s total); the 2-minute gap landed on another worker and waited 89 s (144 s total).
-- One run of 5 jobs each, so the hit rate is not established. Spend for both runs 0.60 USD.
+- One run of 5 jobs each, so the hit rate is not established. Spend for both runs about 1.1 USD once billing settled (0.60 USD shown right after).
 - The console deploy form did not keep the FlashBoot tick; check it with `runpodctl serverless get` and set it with `runpodctl serverless update <id> --flash-boot`.
 
 ## Decision
