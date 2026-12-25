@@ -1,3 +1,4 @@
+import { releaseCredit } from "./credits.ts";
 import { sanitizeSvg } from "./sanitize.ts";
 
 interface GpuJob {
@@ -71,10 +72,11 @@ async function submit(jobId: string, upload: string, env: Env) {
   return id;
 }
 
-const finish = (jobId: string, state: "succeeded" | "failed", error: string | null, env: Env) =>
-  env.DB.prepare("UPDATE jobs SET state = ?, error = ? WHERE id = ? AND state IN ('queued', 'running')")
-    .bind(state, error, jobId)
-    .run();
+export const finish = (jobId: string, state: "succeeded" | "failed", error: string | null, env: Env) =>
+  env.DB.batch([
+    env.DB.prepare("UPDATE jobs SET state = ?, error = ? WHERE id = ? AND state IN ('queued', 'running')").bind(state, error, jobId),
+    releaseCredit(jobId, env),
+  ]);
 
 async function gpu(env: Env, path: string, init?: RequestInit) {
   const response = await fetch(env.GPU_URL + path, { ...init, signal: AbortSignal.timeout(30_000) });

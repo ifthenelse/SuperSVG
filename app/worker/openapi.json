@@ -220,6 +220,54 @@
         }
       }
     },
+    "/v1/credits": {
+      "get": {
+        "operationId": "getCredits",
+        "summary": "Get how many conversions the user can still start",
+        "responses": {
+          "200": {
+            "description": "The balance, without the credits reserved for unfinished jobs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Credits"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "sign_in_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "https_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/uploads": {
       "post": {
         "operationId": "createUpload",
@@ -328,7 +376,20 @@
     "/v1/jobs": {
       "post": {
         "operationId": "createJob",
-        "summary": "Queue the conversion of an uploaded image",
+        "summary": "Reserve one credit and queue the conversion of an uploaded image; a failed conversion gives the credit back",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "New for each conversion. Sending a job again with the same key returns the first job and costs nothing.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -341,7 +402,7 @@
         },
         "responses": {
           "202": {
-            "description": "Queued",
+            "description": "Queued, or the earlier job with this Idempotency-Key",
             "content": {
               "application/json": {
                 "schema": {
@@ -351,7 +412,7 @@
             }
           },
           "400": {
-            "description": "invalid_request",
+            "description": "idempotency_key_required or invalid_request",
             "content": {
               "application/json": {
                 "schema": {
@@ -362,6 +423,16 @@
           },
           "401": {
             "description": "sign_in_required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "no_credits",
             "content": {
               "application/json": {
                 "schema": {
@@ -382,6 +453,16 @@
           },
           "404": {
             "description": "upload_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "idempotency_key_reused",
             "content": {
               "application/json": {
                 "schema": {
@@ -566,6 +647,17 @@
               "null"
             ],
             "format": "email"
+          }
+        }
+      },
+      "Credits": {
+        "type": "object",
+        "required": [
+          "balance"
+        ],
+        "properties": {
+          "balance": {
+            "type": "integer"
           }
         }
       },
