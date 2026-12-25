@@ -1,6 +1,7 @@
-import { applyD1Migrations, type D1Migration } from "cloudflare:test";
+import { applyD1Migrations, createExecutionContext, createMessageBatch, type D1Migration, getQueueResult } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { beforeAll, expect, test, vi } from "vitest";
+import worker from "../worker/index.ts";
 
 beforeAll(() => applyD1Migrations(env.DB, (env as typeof env & { TEST_MIGRATIONS: D1Migration[] }).TEST_MIGRATIONS));
 
@@ -26,7 +27,7 @@ const finished = (id: string) =>
       const job = await getJob(id);
       return !["queued", "running"].includes(job.state) && job;
     },
-    { timeout: 8000, interval: 50 },
+    { timeout: 12_000, interval: 50 },
   );
 
 test("an uploaded image becomes a downloadable SVG", async () => {
@@ -40,6 +41,34 @@ test("an uploaded image becomes a downloadable SVG", async () => {
   expect(download.headers.get("Content-Type")).toBe("image/svg+xml");
   expect(download.headers.get("Content-Disposition")).toMatch(/^attachment/);
   expect(await download.text()).toContain("<circle");
+});
+
+test.each(["gpu-blips", "gpu-rejects-poll"])("%s while the GPU works: the job still succeeds with one GPU job", async (outcome) => {
+  const { id } = await submit(await upload(outcome));
+
+  expect(await finished(id)).toMatchObject({ state: "succeeded" });
+  expect(await (await api(`/v1/jobs/${id}/download`)).text()).toContain("run 1");
+});
+
+test("a GPU without capacity is tried again", async () => {
+  const { id } = await submit(await upload("gpu-busy"));
+
+  expect(await finished(id)).toMatchObject({ state: "succeeded" });
+});
+
+test("a repeated queue message does not convert a finished job again", async () => {
+  const { id } = await submit(await upload("delivered twice"));
+  await finished(id);
+
+  const context = createExecutionContext();
+  const batch = createMessageBatch<{ jobId: string }>("supersvg-conversions", [
+    { id: "again", timestamp: new Date(), body: { jobId: id }, attempts: 1 },
+  ]);
+  await worker.queue(batch, env);
+  expect((await getQueueResult(batch, context)).retryMessages).toEqual([]);
+
+  expect(await getJob(id)).toMatchObject({ state: "succeeded" });
+  expect(await (await api(`/v1/jobs/${id}/download`)).text()).toContain("run 1");
 });
 
 test("a job is running while the GPU works on it", async () => {
@@ -71,7 +100,8 @@ const missing = "00000000-0000-4000-8000-000000000000";
 
 test.each([
   ["an upload that is not PNG or JPEG", "/v1/uploads", post("GIF89a", { "Content-Type": "image/gif" }), 415, "unsupported_type"],
-  ["an empty upload", "/v1/uploads", post(null, { "Content-Type": "image/png" }), 400, "empty_upload"],
+  ["an empty upload", "/v1/uploads", post("", { "Content-Type": "image/png", "Content-Length": "0" }), 400, "empty_upload"],
+  ["an upload of unknown length", "/v1/uploads", post(new ReadableStream({ start: (stream) => stream.close() }), { "Content-Type": "image/png" }), 411, "length_required"],
   ["an upload over 10 MB", "/v1/uploads", post(new Uint8Array(10 * 1024 * 1024 + 1), { "Content-Type": "image/png" }), 413, "too_large"],
   ["a job that is not JSON", "/v1/jobs", post("{"), 400, "invalid_request"],
   ["a job without an upload id", "/v1/jobs", post("null"), 400, "invalid_request"],

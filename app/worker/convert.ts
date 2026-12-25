@@ -8,6 +8,9 @@ const MAX_ATTEMPTS = 3; // 1 + max_retries in wrangler.jsonc
 const POLL_MS = 2_000;
 const MAX_WAIT_MS = 14 * 60_000; // a queue consumer may run for 15 minutes
 
+class GpuRejected extends Error {} // a 4xx answer: asking again right away does not help
+class StillRunning extends Error {}
+
 export async function handleConversion(message: Message<{ jobId: string }>, env: Env) {
   const { jobId } = message.body;
   try {
@@ -15,7 +18,7 @@ export async function handleConversion(message: Message<{ jobId: string }>, env:
   } catch (error) {
     console.error(JSON.stringify({ message: "conversion attempt failed", jobId, attempt: message.attempts, error: String(error) }));
     if (message.attempts < MAX_ATTEMPTS) message.retry();
-    else await finish(jobId, "failed", "gpu_unavailable", env);
+    else await finish(jobId, "failed", error instanceof StillRunning ? "timed_out" : "gpu_unavailable", env);
   }
 }
 
@@ -29,7 +32,12 @@ async function convert(jobId: string, env: Env) {
 
   const deadline = Date.now() + MAX_WAIT_MS;
   while (Date.now() < deadline) {
-    const { status, output } = await gpu(env, `/status/${gpuJobId}`);
+    // An outage while polling must not use up the attempts: the GPU job goes on and is paid for.
+    const poll = await gpu(env, `/status/${gpuJobId}`).catch((error) => {
+      if (error instanceof GpuRejected) throw error;
+      console.warn(JSON.stringify({ message: "GPU poll failed", jobId, error: String(error) }));
+    });
+    const { status, output } = poll ?? {};
     if (status === "COMPLETED") {
       const svg = output?.svg;
       if (typeof svg !== "string" || !svg.startsWith("<svg")) return finish(jobId, "failed", "conversion_failed", env);
@@ -43,7 +51,7 @@ async function convert(jobId: string, env: Env) {
     }
     await scheduler.wait(POLL_MS);
   }
-  throw new Error("GPU job still not finished");
+  throw new StillRunning("GPU job still not finished");
 }
 
 async function submit(jobId: string, uploadId: string, env: Env) {
@@ -63,6 +71,9 @@ const finish = (jobId: string, state: "succeeded" | "failed", error: string | nu
 
 async function gpu(env: Env, path: string, init?: RequestInit) {
   const response = await fetch(env.GPU_URL + path, { ...init, signal: AbortSignal.timeout(30_000) });
-  if (!response.ok) throw new Error(`GPU endpoint answered ${response.status}`);
+  if (!response.ok) {
+    const message = `GPU endpoint answered ${response.status}`;
+    throw response.status < 500 ? new GpuRejected(message) : new Error(message);
+  }
   return response.json<GpuJob>();
 }

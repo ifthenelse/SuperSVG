@@ -13,7 +13,7 @@ Launch web service (`app/`), decided in ADR 0002 and 0003:
 - GPU endpoint: speaks the RunPod queue API (`/run`, `/status/{id}`). Faked by `test/fake-gpu.ts` until #33.
 
 ## Data flows and integration contracts
-Upload, create job (202), poll job, download. Job states: queued, running, succeeded, failed, canceled, expired. The queue delivers at least once, so a repeated message resumes the stored GPU job instead of starting another. API contract: `app/worker/openapi.json`.
+Upload, create job (202), poll job, download. Job states: queued, running, succeeded, failed, canceled, expired. The queue delivers at least once, so a repeated message resumes the GPU job once its id is stored. API contract: `app/worker/openapi.json`.
 
 ## Trust boundaries
 TODO: see [threat model](security/threat-model.md).

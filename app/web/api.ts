@@ -5,6 +5,7 @@ export interface Job {
 }
 
 const POLL_MS = 2_000;
+const MAX_FAILED_POLLS = 15; // half a minute offline does not lose the conversion
 
 export async function convert(file: File, onProgress: (state: "queued" | "running") => void): Promise<Job> {
   const { uploadId } = await request<{ uploadId: string }>("/v1/uploads", {
@@ -13,10 +14,16 @@ export async function convert(file: File, onProgress: (state: "queued" | "runnin
     body: file,
   });
   let job = await request<Job>("/v1/jobs", { method: "POST", body: JSON.stringify({ uploadId }) });
+  let failedPolls = 0;
   while (job.state === "queued" || job.state === "running") {
     onProgress(job.state);
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
-    job = await request<Job>(`/v1/jobs/${job.id}`);
+    try {
+      job = await request<Job>(`/v1/jobs/${job.id}`);
+      failedPolls = 0;
+    } catch (error) {
+      if (++failedPolls === MAX_FAILED_POLLS) throw error;
+    }
   }
   return job;
 }

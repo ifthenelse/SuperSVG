@@ -43,7 +43,9 @@ async function createUpload(request: Request, env: Env) {
   if (!["image/png", "image/jpeg"].includes(request.headers.get("Content-Type") ?? "")) {
     return problem(415, "unsupported_type", "Only PNG and JPEG images can be converted.");
   }
-  const size = Number(request.headers.get("Content-Length"));
+  const length = request.headers.get("Content-Length");
+  if (!length) return problem(411, "length_required", "Send the Content-Length of the image.");
+  const size = Number(length);
   if (!size) return problem(400, "empty_upload", "The file is empty.");
   if (size > MAX_UPLOAD_BYTES) return problem(413, "too_large", "The file is larger than 10 MB.");
   const uploadId = crypto.randomUUID();

@@ -8,8 +8,8 @@ ran=0
 run() { printf '\n▶ %s\n' "$*"; "$@"; ran=1; }
 
 if [ -f app/package.json ]; then
-  [ -d app/node_modules ] || run npm ci --prefix app
-  for s in typecheck lint format:check test; do
+  [ app/node_modules/.package-lock.json -nt app/package-lock.json ] || run npm ci --prefix app
+  for s in typecheck lint format:check test build; do
     if node -e "process.exit(require('./app/package.json').scripts?.['$s'] ? 0 : 1)" 2>/dev/null; then
       run npm run --silent --prefix app "$s"
     fi
