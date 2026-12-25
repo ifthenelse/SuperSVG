@@ -1,0 +1,99 @@
+import { handleConversion } from "./convert.ts";
+import openapi from "./openapi.json";
+
+interface Job {
+  id: string;
+  state: string;
+  error: string | null;
+  created_at: string;
+}
+
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
+
+export default {
+  async fetch(request, env) {
+    try {
+      return await route(request, env);
+    } catch (error) {
+      console.error(JSON.stringify({ message: "unhandled error", error: String(error) }));
+      return problem(500, "internal_error", "Something went wrong. Please try again.");
+    }
+  },
+
+  async queue(batch, env) {
+    for (const message of batch.messages) await handleConversion(message, env);
+  },
+} satisfies ExportedHandler<Env, { jobId: string }>;
+
+async function route(request: Request, env: Env) {
+  const target = `${request.method} ${new URL(request.url).pathname}`;
+  if (target === "POST /v1/uploads") return createUpload(request, env);
+  if (target === "POST /v1/jobs") return createJob(request, env);
+  if (target === "GET /v1/openapi.json") return Response.json(openapi);
+  const [, id, download] = target.match(`^GET /v1/jobs/(${UUID})(/download)?$`) ?? [];
+  if (!id) return problem(404, "not_found", "There is nothing at this address.");
+
+  const job = await env.DB.prepare("SELECT * FROM jobs WHERE id = ?").bind(id).first<Job>();
+  if (!job) return problem(404, "job_not_found", "This conversion does not exist.");
+  return download ? downloadResult(job, env) : Response.json(toJson(job));
+}
+
+async function createUpload(request: Request, env: Env) {
+  if (!["image/png", "image/jpeg"].includes(request.headers.get("Content-Type") ?? "")) {
+    return problem(415, "unsupported_type", "Only PNG and JPEG images can be converted.");
+  }
+  const length = request.headers.get("Content-Length");
+  if (!length) return problem(411, "length_required", "Send the Content-Length of the image.");
+  const size = Number(length);
+  if (!size) return problem(400, "empty_upload", "The file is empty.");
+  if (size > MAX_UPLOAD_BYTES) return problem(413, "too_large", "The file is larger than 10 MB.");
+  const uploadId = crypto.randomUUID();
+  await env.FILES.put(`uploads/${uploadId}`, request.body);
+  return Response.json({ uploadId }, { status: 201 });
+}
+
+async function createJob(request: Request, env: Env) {
+  const body = await request.json<{ uploadId?: unknown } | null>().catch(() => null);
+  const uploadId = body?.uploadId;
+  if (typeof uploadId !== "string" || !uploadId.match(`^${UUID}$`)) {
+    return problem(400, "invalid_request", "Send a JSON body with the uploadId of an uploaded image.");
+  }
+  if (!(await env.FILES.head(`uploads/${uploadId}`))) {
+    return problem(404, "upload_not_found", "This upload does not exist.");
+  }
+  const id = crypto.randomUUID();
+  const job = await env.DB.prepare("INSERT INTO jobs (id, upload_id, created_at) VALUES (?, ?, ?) RETURNING *")
+    .bind(id, uploadId, new Date().toISOString())
+    .first<Job>();
+  try {
+    await env.CONVERSIONS.send({ jobId: id });
+  } catch (error) {
+    await env.DB.prepare("DELETE FROM jobs WHERE id = ?").bind(id).run();
+    throw error;
+  }
+  return Response.json(toJson(job!), { status: 202 });
+}
+
+async function downloadResult(job: Job, env: Env) {
+  const result = job.state === "succeeded" && (await env.FILES.get(`results/${job.id}.svg`));
+  if (!result) return problem(409, "job_not_succeeded", "This conversion has no result to download.");
+  // The SVG is model output and not sanitized until #32, so a browser must never render it on this origin.
+  return new Response(result.body, {
+    headers: {
+      "Content-Type": "image/svg+xml",
+      "Content-Disposition": `attachment; filename="${job.id}.svg"`,
+      "Content-Security-Policy": "sandbox; default-src 'none'",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+const problem = (status: number, code: string, message: string) => Response.json({ error: { code, message } }, { status });
+
+const toJson = (job: Job) => ({
+  id: job.id,
+  state: job.state,
+  createdAt: job.created_at,
+  ...(job.error && { error: job.error }),
+});
