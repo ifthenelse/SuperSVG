@@ -2,6 +2,7 @@ import { createSession, currentUser, endSession, sendSignInLink, type User } fro
 import { finish, handleConversion } from "./convert.ts";
 import { BALANCE, balance, reserveCredit } from "./credits.ts";
 import openapi from "./openapi.json";
+import { inspectImage } from "./image.ts";
 import { problem } from "./problem.ts";
 
 interface Job {
@@ -13,6 +14,7 @@ interface Job {
 }
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_PIXELS = 4_000_000;
 const UUID = "[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}";
 
 export default {
@@ -60,16 +62,23 @@ async function route(request: Request, env: Env) {
 }
 
 async function createUpload(request: Request, user: User, env: Env) {
-  if (!["image/png", "image/jpeg"].includes(request.headers.get("Content-Type") ?? "")) {
-    return problem(415, "unsupported_type", "Only PNG and JPEG images can be converted.");
-  }
+  const unsupported = () => problem(415, "unsupported_type", "Only PNG and JPEG images can be converted.");
+  if (!["image/png", "image/jpeg"].includes(request.headers.get("Content-Type") ?? "")) return unsupported();
   const length = request.headers.get("Content-Length");
   if (!length) return problem(411, "length_required", "Send the Content-Length of the image.");
   const size = Number(length);
   if (!size) return problem(400, "empty_upload", "The file is empty.");
   if (size > MAX_UPLOAD_BYTES) return problem(413, "too_large", "The file is larger than 10 MB.");
+  // Everything is checked here, so a refused file is never stored and never reaches the GPU.
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  const image = inspectImage(bytes);
+  if (!image) return unsupported();
+  if (!image.width || !image.height) return problem(400, "unreadable_image", "The image is damaged or incomplete and cannot be read.");
+  if (image.width * image.height > MAX_PIXELS) {
+    return problem(413, "too_many_pixels", "The image has more than 4 megapixels, such as 2000 × 2000. Make it smaller and try again.");
+  }
   const uploadId = crypto.randomUUID();
-  await env.FILES.put(`uploads/${user.id}/${uploadId}`, request.body);
+  await env.FILES.put(`uploads/${user.id}/${uploadId}`, bytes);
   return Response.json({ uploadId }, { status: 201 });
 }
 

@@ -42,8 +42,31 @@ function api(path: string, init?: RequestInit, cookie = user) {
   return exports.default.fetch(request);
 }
 
-async function upload(bytes = "a png", cookie = user) {
-  const response = await api("/v1/uploads", { method: "POST", headers: { "Content-Type": "image/png" }, body: bytes }, cookie);
+const chunk = (type: string, data: number[] = []) => [0, 0, 0, data.length, ...new TextEncoder().encode(type), ...data, 0, 0, 0, 0];
+const uint32 = (n: number) => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
+const uint16 = (n: number) => [n >>> 8, n & 255];
+
+// Only the structure the API reads; the fake GPU never decodes it, it looks for the text after the image.
+const png = (text = "", width = 8, height = 8) =>
+  new Uint8Array([
+    ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+    ...chunk("IHDR", [...uint32(width), ...uint32(height), 8, 6, 0, 0, 0]),
+    ...chunk("IDAT"),
+    ...chunk("IEND"),
+    ...new TextEncoder().encode(text),
+  ]);
+
+const jpeg = (width = 8, height = 8) =>
+  new Uint8Array([
+    ...[0xff, 0xd8],
+    ...[0xff, 0xe1, 0, 4, 0, 0], // an Exif segment before the frame header
+    ...[0xff, 0xc2, 0, 11, 8, ...uint16(height), ...uint16(width), 1, 1, 0x11, 0],
+    ...[0xff, 0xda, 0, 2, 0x12, 0x34],
+    ...[0xff, 0xd9],
+  ]);
+
+async function upload(text = "a png", cookie = user) {
+  const response = await api("/v1/uploads", post(png(text), { "Content-Type": "image/png" }), cookie);
   expect(response.status).toBe(201);
   return ((await response.json()) as { uploadId: string }).uploadId;
 }
@@ -169,6 +192,13 @@ test("nobody else can reach a user's upload, job or result", async () => {
     expect(await response.json()).toMatchObject({ error: { code: "job_not_found" } });
     expect((await api(path, {}, "")).status).toBe(401);
   }
+});
+
+test.each([
+  ["a PNG of exactly 4 megapixels", png("", 2000, 2000), "image/png"],
+  ["a JPEG", jpeg(), "image/jpeg"],
+])("%s is accepted", async (_, bytes, type) => {
+  expect((await api("/v1/uploads", post(bytes, { "Content-Type": type }))).status).toBe(201);
 });
 
 test("an uploaded image becomes a downloadable SVG", async () => {
@@ -399,6 +429,15 @@ test.each([
   ["an empty upload", "/v1/uploads", post("", { "Content-Type": "image/png", "Content-Length": "0" }), 400, "empty_upload"],
   ["an upload of unknown length", "/v1/uploads", post(new ReadableStream({ start: (stream) => stream.close() }), { "Content-Type": "image/png" }), 411, "length_required"],
   ["an upload over 10 MB", "/v1/uploads", post(new Uint8Array(10 * 1024 * 1024 + 1), { "Content-Type": "image/png" }), 413, "too_large"],
+  ["a URL instead of an image", "/v1/uploads", post('{"url":"https://example.com/a.png"}', { "Content-Type": "application/json" }), 415, "unsupported_type"],
+  ["a GIF that calls itself a PNG", "/v1/uploads", post("GIF89a", { "Content-Type": "image/png" }), 415, "unsupported_type"],
+  ["a PNG cut off after its signature", "/v1/uploads", post(png().slice(0, 8), { "Content-Type": "image/png" }), 400, "unreadable_image"],
+  ["a PNG cut off before its end", "/v1/uploads", post(png().slice(0, -12), { "Content-Type": "image/png" }), 400, "unreadable_image"],
+  ["a PNG without pixels in it", "/v1/uploads", post(png("", 0, 8), { "Content-Type": "image/png" }), 400, "unreadable_image"],
+  ["a JPEG cut off before its end", "/v1/uploads", post(jpeg().slice(0, -2), { "Content-Type": "image/jpeg" }), 400, "unreadable_image"],
+  ["a JPEG without a frame header", "/v1/uploads", post(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { "Content-Type": "image/jpeg" }), 400, "unreadable_image"],
+  ["a PNG over 4 megapixels", "/v1/uploads", post(png("", 2001, 2000), { "Content-Type": "image/png" }), 413, "too_many_pixels"],
+  ["a JPEG over 4 megapixels", "/v1/uploads", post(jpeg(2000, 2001), { "Content-Type": "image/jpeg" }), 413, "too_many_pixels"],
   ["a job that is not JSON", "/v1/jobs", post("{", { "Idempotency-Key": "k" }), 400, "invalid_request"],
   ["a job without an upload id", "/v1/jobs", post("null", { "Idempotency-Key": "k" }), 400, "invalid_request"],
   ["a job for an unknown upload", "/v1/jobs", post(JSON.stringify({ uploadId: missing }), { "Idempotency-Key": "k" }), 404, "upload_not_found"],

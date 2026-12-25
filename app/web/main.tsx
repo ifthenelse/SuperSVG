@@ -147,7 +147,7 @@ function Converter() {
         </p>
       )}
       <form onSubmit={submit}>
-        <label htmlFor="image">PNG or JPEG, up to 10 MB</label>
+        <label htmlFor="image">PNG or JPEG, up to 10 MB and 4 megapixels</label>
         <input id="image" name="image" type="file" accept="image/png,image/jpeg" required />
         <button disabled={busy || credits === 0}>Convert</button>
       </form>
