@@ -1,6 +1,6 @@
-import { type FormEvent, StrictMode, useState } from "react";
+import { type FormEvent, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { convert, type Job } from "./api.ts";
+import { convert, getSession, type Job, sendSignInLink, signIn, signOut } from "./api.ts";
 import "./style.css";
 
 const FAILURES: Record<string, string> = {
@@ -10,6 +10,106 @@ const FAILURES: Record<string, string> = {
 };
 
 function App() {
+  const [linkToken, setLinkToken] = useState(readLinkToken);
+  const [email, setEmail] = useState<string | null>();
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    getSession().then(
+      (session) => setEmail(session.email),
+      (error: Error) => setStatus(error.message),
+    );
+    // A link opened in a tab that already shows this page only changes the hash.
+    const onHashChange = () => setLinkToken(readLinkToken());
+    addEventListener("hashchange", onHashChange);
+    return () => removeEventListener("hashchange", onHashChange);
+  }, []);
+
+  async function useLink() {
+    setBusy(true);
+    try {
+      setEmail((await signIn(linkToken!)).email);
+      setStatus("");
+      forgetLink();
+    } catch (error) {
+      setStatus((error as Error).message);
+      // After any other failure, such as no connection, the link still works.
+      if ((error as { code?: string }).code === "invalid_link") forgetLink();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function forgetLink() {
+    history.replaceState(null, "", "/");
+    setLinkToken(undefined);
+  }
+
+  async function leave() {
+    try {
+      await signOut();
+      setEmail(null);
+    } catch (error) {
+      setStatus((error as Error).message);
+    }
+  }
+
+  return (
+    <>
+      <h1>Convert an image to SVG</h1>
+      {linkToken ? (
+        <button onClick={useLink} disabled={busy}>
+          Sign in
+        </button>
+      ) : email ? (
+        <>
+          <p>
+            Signed in as {email} <button onClick={leave}>Sign out</button>
+          </p>
+          <Converter />
+        </>
+      ) : (
+        email === null && <SignIn />
+      )}
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+const readLinkToken = () => location.hash.match(/^#sign-in=(.+)/)?.[1];
+
+function SignIn() {
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const email = new FormData(event.currentTarget).get("email") as string;
+    setBusy(true);
+    try {
+      await sendSignInLink(email);
+      setStatus(`We sent a sign-in link to ${email}. It works for 15 minutes.`);
+    } catch (error) {
+      setStatus((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <form onSubmit={submit}>
+        <label htmlFor="email">Sign in with your email address</label>
+        <input id="email" name="email" type="email" autoComplete="email" required />
+        <button disabled={busy}>Email me a sign-in link</button>
+      </form>
+      <p role="status">{status}</p>
+    </>
+  );
+}
+
+function Converter() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Job>();
@@ -33,7 +133,6 @@ function App() {
 
   return (
     <>
-      <h1>Convert an image to SVG</h1>
       <form onSubmit={submit}>
         <label htmlFor="image">PNG or JPEG, up to 10 MB</label>
         <input id="image" name="image" type="file" accept="image/png,image/jpeg" required />

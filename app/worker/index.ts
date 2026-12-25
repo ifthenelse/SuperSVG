@@ -1,5 +1,7 @@
+import { createSession, currentUser, endSession, sendSignInLink, type User } from "./auth.ts";
 import { handleConversion } from "./convert.ts";
 import openapi from "./openapi.json";
+import { problem } from "./problem.ts";
 
 interface Job {
   id: string;
@@ -27,19 +29,34 @@ export default {
 } satisfies ExportedHandler<Env, { jobId: string }>;
 
 async function route(request: Request, env: Env) {
-  const target = `${request.method} ${new URL(request.url).pathname}`;
-  if (target === "POST /v1/uploads") return createUpload(request, env);
-  if (target === "POST /v1/jobs") return createJob(request, env);
+  const { protocol, hostname, pathname } = new URL(request.url);
+  if (protocol === "http:" && hostname !== "localhost") {
+    return problem(403, "https_required", "Open this page with https:// in its address.");
+  }
+  // Browsers name the page a request comes from: another site must not sign a visitor in or act for them.
+  if (request.method !== "GET" && !["same-origin", null].includes(request.headers.get("Sec-Fetch-Site"))) {
+    return problem(403, "cross_site_request", "This request came from another site.");
+  }
+  const target = `${request.method} ${pathname}`;
+  if (target === "POST /v1/sign-in-links") return sendSignInLink(request, env);
+  if (target === "POST /v1/session") return createSession(request, env);
+  if (target === "DELETE /v1/session") return endSession(request, env);
   if (target === "GET /v1/openapi.json") return Response.json(openapi);
+
+  const user = await currentUser(request, env);
+  if (target === "GET /v1/session") return Response.json({ email: user?.email ?? null });
+  if (!user) return problem(401, "sign_in_required", "You are not signed in. Reload the page to sign in.");
+  if (target === "POST /v1/uploads") return createUpload(request, user, env);
+  if (target === "POST /v1/jobs") return createJob(request, user, env);
   const [, id, download] = target.match(`^GET /v1/jobs/(${UUID})(/download)?$`) ?? [];
   if (!id) return problem(404, "not_found", "There is nothing at this address.");
 
-  const job = await env.DB.prepare("SELECT * FROM jobs WHERE id = ?").bind(id).first<Job>();
+  const job = await env.DB.prepare("SELECT * FROM jobs WHERE id = ? AND user_id = ?").bind(id, user.id).first<Job>();
   if (!job) return problem(404, "job_not_found", "This conversion does not exist.");
   return download ? downloadResult(job, env) : Response.json(toJson(job));
 }
 
-async function createUpload(request: Request, env: Env) {
+async function createUpload(request: Request, user: User, env: Env) {
   if (!["image/png", "image/jpeg"].includes(request.headers.get("Content-Type") ?? "")) {
     return problem(415, "unsupported_type", "Only PNG and JPEG images can be converted.");
   }
@@ -49,22 +66,22 @@ async function createUpload(request: Request, env: Env) {
   if (!size) return problem(400, "empty_upload", "The file is empty.");
   if (size > MAX_UPLOAD_BYTES) return problem(413, "too_large", "The file is larger than 10 MB.");
   const uploadId = crypto.randomUUID();
-  await env.FILES.put(`uploads/${uploadId}`, request.body);
+  await env.FILES.put(`uploads/${user.id}/${uploadId}`, request.body);
   return Response.json({ uploadId }, { status: 201 });
 }
 
-async function createJob(request: Request, env: Env) {
+async function createJob(request: Request, user: User, env: Env) {
   const body = await request.json<{ uploadId?: unknown } | null>().catch(() => null);
   const uploadId = body?.uploadId;
   if (typeof uploadId !== "string" || !uploadId.match(`^${UUID}$`)) {
     return problem(400, "invalid_request", "Send a JSON body with the uploadId of an uploaded image.");
   }
-  if (!(await env.FILES.head(`uploads/${uploadId}`))) {
+  if (!(await env.FILES.head(`uploads/${user.id}/${uploadId}`))) {
     return problem(404, "upload_not_found", "This upload does not exist.");
   }
   const id = crypto.randomUUID();
-  const job = await env.DB.prepare("INSERT INTO jobs (id, upload_id, created_at) VALUES (?, ?, ?) RETURNING *")
-    .bind(id, uploadId, new Date().toISOString())
+  const job = await env.DB.prepare("INSERT INTO jobs (id, user_id, upload_id, created_at) VALUES (?, ?, ?, ?) RETURNING *")
+    .bind(id, user.id, uploadId, new Date().toISOString())
     .first<Job>();
   try {
     await env.CONVERSIONS.send({ jobId: id });
@@ -82,14 +99,13 @@ async function downloadResult(job: Job, env: Env) {
   return new Response(result.body, {
     headers: {
       "Content-Type": "image/svg+xml",
+      "Cache-Control": "private, no-store",
       "Content-Disposition": `attachment; filename="${job.id}.svg"`,
       "Content-Security-Policy": "sandbox; default-src 'none'",
       "X-Content-Type-Options": "nosniff",
     },
   });
 }
-
-const problem = (status: number, code: string, message: string) => Response.json({ error: { code, message } }, { status });
 
 const toJson = (job: Job) => ({
   id: job.id,

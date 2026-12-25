@@ -683,7 +683,11 @@ npm run typecheck
 npm test           # API tests in the local Workers runtime
 ```
 
-The fake GPU (`app/test/fake-gpu.ts`) fails on purpose when the uploaded bytes contain a marker such as `gpu-fails` or `gpu-times-out`. Nothing is deployed yet: the API has no sign-in (#34) and does not sanitize SVGs (#32).
+The fake GPU (`app/test/fake-gpu.ts`) fails on purpose when the uploaded bytes contain a marker such as `gpu-fails` or `gpu-times-out`.
+
+Users sign in with an emailed link that works once, for 15 minutes; the session cookie lasts 30 days. Locally no email is sent: `npm run dev` prints a `send_email` entry whose `Text:` line names the file with the message, so open that file and follow the link.
+
+Nothing is deployed yet: the API does not sanitize SVGs (#32) and does not limit how many sign-in emails can be requested (#40). Before deploying, set up a sending domain in Cloudflare Email Service (needs the Workers paid plan) and set `EMAIL_FROM` in `app/wrangler.jsonc` to an address on it, and turn on "Always Use HTTPS" for the domain: the API refuses plain HTTP, but the page itself is served without it.
 
 ## 9.1 Service model
 
