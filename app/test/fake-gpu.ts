@@ -1,8 +1,9 @@
 // Fake of the RunPod queue endpoint (POST /run, GET /status/{id}), used by the API tests and `npm run dev`.
 // The text inside the uploaded bytes picks the outcome, so tests steer it through the public API only.
+// "gpu-returns <svg …" makes the GPU answer with exactly that text.
 // The SVG names how often this image was submitted, so a test can see a second, paid GPU job in the download.
 const svg = (run: number) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><desc>run ${run}</desc><circle cx="32" cy="32" r="28" fill="#e4572e"/></svg>`;
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 64 64"><desc>run ${run}</desc><circle cx="32" cy="32" r="28" fill="#e4572e"/></svg>`;
 
 const OUTCOMES: Record<string, object> = {
   "gpu-fails": { status: "FAILED", error: "out of memory" },
@@ -33,6 +34,8 @@ export async function fakeGpu(request: { method: string; url: string; json(): Pr
   if (job.image.includes("gpu-slow") && job.polls === 1) return Response.json({ id, status: "IN_PROGRESS" });
   if (job.image.includes("gpu-blips") && job.polls <= 3) return new Response("bad gateway", { status: 502 });
   if (job.image.includes("gpu-rejects-poll") && job.polls === 1) return new Response("unauthorized", { status: 401 });
+  const returned = job.image.match(/gpu-returns (.*)/s)?.[1];
+  if (returned) return Response.json({ id, status: "COMPLETED", output: { svg: returned } });
   const marker = Object.keys(OUTCOMES).find((text) => job.image.includes(text));
   return Response.json({ id, ...(marker ? OUTCOMES[marker] : { status: "COMPLETED", output: { svg: svg(job.run) } }) });
 }

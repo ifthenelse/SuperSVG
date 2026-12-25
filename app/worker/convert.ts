@@ -1,3 +1,5 @@
+import { sanitizeSvg } from "./sanitize.ts";
+
 interface GpuJob {
   id: string;
   status: "IN_QUEUE" | "IN_PROGRESS" | "COMPLETED" | "FAILED" | "CANCELLED" | "TIMED_OUT";
@@ -39,8 +41,13 @@ async function convert(jobId: string, env: Env) {
     });
     const { status, output } = poll ?? {};
     if (status === "COMPLETED") {
-      const svg = output?.svg;
-      if (typeof svg !== "string" || !svg.startsWith("<svg")) return finish(jobId, "failed", "conversion_failed", env);
+      let svg;
+      try {
+        svg = sanitizeSvg(String(output?.svg));
+      } catch (error) {
+        console.error(JSON.stringify({ message: "result refused", jobId, reason: (error as Error).message }));
+        return finish(jobId, "failed", "conversion_failed", env);
+      }
       await env.FILES.put(`results/${jobId}.svg`, svg);
       return finish(jobId, "succeeded", null, env);
     }

@@ -95,7 +95,7 @@ async function createJob(request: Request, user: User, env: Env) {
 async function downloadResult(job: Job, env: Env) {
   const result = job.state === "succeeded" && (await env.FILES.get(`results/${job.id}.svg`));
   if (!result) return problem(409, "job_not_succeeded", "This conversion has no result to download.");
-  // The SVG is model output and not sanitized until #32, so a browser must never render it on this origin.
+  // The SVG is sanitized before it is stored. These headers are a second barrier: a browser never opens it as a page here.
   return new Response(result.body, {
     headers: {
       "Content-Type": "image/svg+xml",
