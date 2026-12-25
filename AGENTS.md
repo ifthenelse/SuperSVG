@@ -11,11 +11,13 @@
 
 ## Layout
 - `main_coarse.py` / `engine_coarse.py`: coarse-model training entry point (`--data_path` required) and train/eval loops. `models/`, `util/`: model and helpers.
+- `app/`: launch web service. `worker/` is the Cloudflare Worker API and queue consumer (contract: `worker/openapi.json`), `web/` the React page, `migrations/` the D1 schema, `test/` the API tests with a fake GPU.
 - `Dockerfile.mamba`, `docker-compose.yml`: canonical runtime (pinned `linux/amd64`; slow under emulation on Apple Silicon). `docker-run.sh`: wrapper CLI.
 - `download_datasets.sh`, `setup_dataset_env.sh`: dataset prep (host venv `.venv-datasets`). `setup-aws-ec2.sh`, `launch-aws-ec2.sh`, `setup-lambda-labs.sh`, `choose-platform.sh`: cloud setup.
 
 ## Commands
 - Verify everything: `scripts/verify`
+- Web service: `npm run dev`, `npm run typecheck`, `npm test` in `app/`
 - `./docker-run.sh build`; `./docker-run.sh download test|quickdraw|icons|all` (incremental)
 - `./docker-run.sh test ./input 16` (1-epoch smoke test); `./docker-run.sh train ./input <epochs> <batch> <lr>` (`DATA_PATH=...` overrides the dataset dir)
 - `./docker-run.sh daemon|logs|stop` for background runs

@@ -1,0 +1,25 @@
+:root {
+  color-scheme: light dark;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+main {
+  max-width: 32rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+}
+form {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+}
+label {
+  font-weight: 600;
+}
+input,
+button {
+  font: inherit;
+  max-width: 100%;
+}
+button {
+  padding: 0.5rem 1.25rem;
+}

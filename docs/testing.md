@@ -7,7 +7,7 @@ TODO: what is covered by which kind of test.
 | Suite | Location | Speed | Run with |
 | --- | --- | --- | --- |
 | unit | `tests/unit/` | fast | `scripts/verify` |
-| integration | TODO | TODO | TODO |
+| web service API | `app/test/` (local Workers runtime, fake GPU) | fast | `scripts/verify`, or `npm test` in `app/` |
 | e2e | TODO | slow, opt-in | TODO |
 
 ## Fixtures and environments

@@ -6,6 +6,7 @@ rather than editing several version sources by hand. Format: [Keep a Changelog](
 ## [Unreleased]
 
 ### Added
+- `app/`: first slice of the launch web service (upload, queued job, fake GPU conversion, SVG download) on Cloudflare Workers, R2, D1 and Queues, with an OpenAPI description. `scripts/verify` and CI now type-check and test it, so both need Node.js 22.19 or later.
 - `benchmarks/` with the first comparison, Unlimited SVG (Baidu) vs SuperSVG on 20 Unlimited SVG Bench images: re-runnable scripts, report, per-image CSV and run metadata for 2026-12-19, linked from README section 11.
 - `scikit-image` in the `runtime` dependency group (with `lazy-loader` and `tifffile`): `inference.py` and the training code import `skimage`, but only the Dockerfile's conda step provided it, so `setup-lambda-labs.sh` and any `uv sync --group runtime` install lacked it. There is no cp314 wheel yet, so a plain `uv` install compiles it from source (about a minute); the Docker image keeps using the conda build.
 - Runbook `docs/runbooks/runpod-agent-runs.md` and an `AGENTS.md` rule for agent-managed RunPod runs (price quote and explicit go before creating a pod, one pod at a time, stop what you created).

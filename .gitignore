@@ -320,3 +320,9 @@ diffvg/apps/files/
 .aider-desk/skills/
 .claude/settings.local.json
 CLAUDE.local.md
+
+# Web app (app/)
+node_modules/
+.wrangler/
+.dev.vars*
+app/worker-configuration.d.ts

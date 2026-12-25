@@ -1,0 +1,27 @@
+{
+  "name": "supersvg-app",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "dev": "vite build && wrangler d1 migrations apply DB --local && (node test/fake-gpu-server.ts & wrangler dev; kill $!)",
+    "build": "vite build",
+    "typecheck": "wrangler types && tsc -p worker && tsc -p web",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

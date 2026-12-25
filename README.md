@@ -669,6 +669,22 @@ Durability best practice:
 
 The repository is training-oriented by default. For production serving, use a thin API service around the model pipeline.
 
+## 9.0 Launch web service (`app/`)
+
+The service being built for launch ([spec](https://github.com/ifthenelse/SuperSVG/issues/28), ADR 0002 and 0003): one Cloudflare Worker that serves the web page and the API, with R2 for files, D1 for job state and a queue in front of the GPU. Its API contract is `app/worker/openapi.json`, served at `/v1/openapi.json`; it replaces the proposal in 9.2 to 9.9, which is kept as background.
+
+Needs Node.js 22.19 or later. Everything runs locally, with a fake GPU that returns a fixed SVG:
+
+```bash
+cd app
+npm ci
+npm run dev        # web page and API on http://localhost:8787
+npm run typecheck
+npm test           # API tests in the local Workers runtime
+```
+
+The fake GPU (`app/test/fake-gpu.ts`) fails on purpose when the uploaded bytes contain a marker such as `gpu-fails` or `gpu-times-out`. Nothing is deployed yet: the API has no sign-in (#34) and does not sanitize SVGs (#32).
+
 ## 9.1 Service model
 
 Use asynchronous job-based inference:
@@ -1043,7 +1059,7 @@ If you use the original SuperSVG idea, please cite the official paper/repository
 
 ## 11) CI, smoke tests and repository governance
 
-- **Workflows** (`.github/workflows/`): `CI` runs `scripts/verify`; `Smoke` builds `Dockerfile.mamba` and runs the smoke tests inside it; `Smoke` also runs weekly to catch upstream package drift.
+- **Workflows** (`.github/workflows/`): `CI` runs `scripts/verify`, which also type-checks and tests `app/`; `Smoke` builds `Dockerfile.mamba` and runs the smoke tests inside it; `Smoke` also runs weekly to catch upstream package drift.
 - **Lint, format, types**: `scripts/verify` runs `ruff` (check + format) and `pyright` from the `dev` group; scope and how to widen it are in `CONTRIBUTING.md`. Optional hook: `uv run pre-commit install`.
 - **TensorBoard** is optional: `main_coarse.py` logs scalars only if `tensorboard` is installed (`uv pip install tensorboard`), otherwise it warns and continues.
 - **Smoke tests** (`tests/test_smoke.py`, CPU, offline): every runtime module imports, DiffVG renders and differentiates on CPU, the coarse encoder runs a forward pass and round-trips a checkpoint, and the `inference.py` helpers behave. Run them in the image:
