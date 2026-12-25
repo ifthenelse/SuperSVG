@@ -229,6 +229,71 @@ test.each([
   expect(await download.json()).toMatchObject({ error: { code: "job_not_succeeded" } });
 });
 
+const svg = (content: string, attributes = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"${attributes}>${content}</svg>`;
+
+test("an SVG with everything the model draws is delivered unchanged, without its notes", async () => {
+  const drawing = svg(
+    `<title>Logo &amp; name</title>
+<defs>
+  <linearGradient id="a-1" gradientUnits="userSpaceOnUse" x1="0" x2="9"><stop offset="50%" stop-color="#fff" stop-opacity=".5"/></linearGradient>
+  <pattern id="p" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><use href="#dot"/></pattern>
+  <filter id="blur"><feGaussianBlur stdDeviation="1.5"/></filter>
+  <clipPath id="c"><rect width="9" height="9" rx="1"/></clipPath>
+  <circle id="dot" cx="1" cy="1" r="1e-1"/>
+</defs>
+<g transform="translate(1, 2) scale(-1 1)" clip-path="url(#c)" filter="url(#blur)" fill="none"><path d="M0,0L9 9-1.5z" fill="url(#a-1)" stroke="rgb(1, 2, 3)"/></g>
+<text x="1" y="2" font-family="Arial, 'Microsoft YaHei', sans-serif">https://example.com <tspan dx="1">onload=1</tspan></text>`,
+    ' width="1024" height="1024"',
+  );
+  const { id } = await submit(await upload(`gpu-returns ${drawing.replace("<text", '<text data-ocr="a: b/c" aria-label="x"')}`));
+
+  expect(await finished(id)).toMatchObject({ state: "succeeded" });
+  expect(await (await api(`/v1/jobs/${id}/download`)).text()).toBe(drawing);
+});
+
+test.each([
+  ["a script", svg("<script>alert(1)</script>")],
+  ["a script with a namespace prefix", svg('<s:script xmlns:s="http://www.w3.org/2000/svg">alert(1)</s:script>')],
+  ["an event handler", svg("", ' onload="alert(1)"')],
+  ["an event handler on a new line", svg("<path\nonclick\n=\n'alert(1)'/>")],
+  ["an embedded page", svg('<foreignObject><body xmlns="http://www.w3.org/1999/xhtml"/></foreignObject>')],
+  ["an embedded raster", svg('<image href="data:image/png;base64,AAAA"/>')],
+  ["a raster loaded by a filter", svg('<filter id="f"><feImage href="#a"/></filter>')],
+  ["a link", svg('<a href="https://evil.example"><path d="M0 0"/></a>')],
+  ["an external use", svg('<use href="https://evil.example/a.svg#a"/>')],
+  ["an external use in the old notation", svg('<use xlink:href="https://evil.example/a.svg#a" xmlns:xlink="http://www.w3.org/1999/xlink"/>')],
+  ["a use of a relative file", svg('<use href="a.svg#a"/>')],
+  ["a use of a data link", svg('<use href="data:image/svg+xml,a#a"/>')],
+  ["an external paint", svg('<path fill="url(https://evil.example/a.svg#a)"/>')],
+  ["an external paint without a scheme", svg('<path fill="url(evil.svg)"/>')],
+  ["an external paint in capitals and quotes", svg("<path fill=\"URL('//evil.example')\"/>")],
+  ["an external paint behind a CSS escape", svg('<path fill="\\75rl(evil.svg)"/>')],
+  ["an external paint behind an entity", svg('<path fill="&#117;rl(evil.svg)"/>')],
+  ["a second paint after a local one", svg('<path fill="url(#a) url(evil.svg)"/>')],
+  ["a style sheet", svg("<style>@import 'https://evil.example'</style>")],
+  ["a style attribute", svg('<path style="fill:url(https://evil.example)"/>')],
+  ["an animation of a link", svg('<use href="#a"><set attributeName="href" to="https://evil.example"/></use>')],
+  ["a document type with entities", `<!DOCTYPE svg [<!ENTITY a SYSTEM "file:///etc/passwd">]>${svg("<text>&a;</text>")}`],
+  ["an entity nobody defined", svg("<text>&a;</text>")],
+  ["a style sheet instruction", `<?xml-stylesheet href="https://evil.example"?>${svg("")}`],
+  ["a comment that hides markup", svg("<!--><script>alert(1)</script>-->")],
+  ["a CDATA section", svg("<text><![CDATA[<script>]]></text>")],
+  ["another namespace", '<svg xmlns="http://www.w3.org/1999/xhtml"></svg>'],
+  ["another namespace further in", svg('<g xmlns="http://www.w3.org/1999/xhtml"><title/></g>')],
+  ["markup after the drawing", `${svg("")}<script>alert(1)</script>`],
+  ["a second drawing", svg("") + svg("")],
+  ["an open element", svg("<g>")],
+  ["elements closed in the wrong order", svg("<g><text></g></text>")],
+  ["a truncated drawing", '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0'],
+  ["an attribute given twice", svg('<path d="M0 0" d="M1 1"/>')],
+  ["an attribute without quotes", svg("<path d=M0/>")],
+])("a result with %s never reaches the user", async (_, result) => {
+  const { id } = await submit(await upload(`gpu-returns ${result}`));
+
+  expect(await finished(id)).toMatchObject({ state: "failed", error: "conversion_failed" });
+  expect((await api(`/v1/jobs/${id}/download`)).status).toBe(409);
+});
+
 const post = (body: BodyInit | null, headers: HeadersInit = {}) => ({ method: "POST", body, headers });
 const missing = "00000000-0000-4000-8000-000000000000";
 
