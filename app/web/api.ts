@@ -1,3 +1,5 @@
+import { prepareImage } from "./prepare.ts";
+
 export interface Job {
   id: string;
   state: "queued" | "running" | "succeeded" | "failed" | "canceled" | "expired";
@@ -21,7 +23,7 @@ export async function convert(file: File, onProgress: (state: "queued" | "runnin
   const { uploadId } = await request<{ uploadId: string }>("/v1/uploads", {
     method: "POST",
     headers: { "Content-Type": file.type },
-    body: file,
+    body: await prepareImage(file),
   });
   // The same key on every attempt, so that an answer lost on the way does not cost a second credit.
   const headers = { "Idempotency-Key": crypto.randomUUID() };

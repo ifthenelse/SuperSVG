@@ -683,7 +683,9 @@ npm run typecheck
 npm test           # API tests in the local Workers runtime
 ```
 
-The fake GPU (`app/test/fake-gpu.ts`) fails on purpose when the uploaded bytes contain a marker such as `gpu-fails` or `gpu-times-out`, and answers with your own SVG after `gpu-returns `: `(cat logo.png; printf 'gpu-returns '; cat logo.svg) > test.png`.
+The fake GPU (`app/test/fake-gpu.ts`) fails on purpose when the uploaded bytes contain a marker such as `gpu-fails` or `gpu-times-out`, and answers with your own SVG after `gpu-returns `: `(cat logo.png; printf 'gpu-returns '; cat logo.svg) > test.png`. The page redraws an image before it uploads it, which drops that text, so send a marked file to the API itself (`POST /v1/uploads` with your session cookie).
+
+An upload is refused, before any credit or GPU time is used, when it is not a PNG or JPEG (`unsupported_type`), is damaged or cut off (`unreadable_image`), is larger than 10 MB (`too_large`) or has more than 4,000,000 pixels, such as 2000 × 2000 (`too_many_pixels`). The API takes image bytes only, never a URL. EXIF rotation and transparency (onto white) are applied by the page; the API stores what it is sent.
 
 Every result is rebuilt from an allowlist of SVG elements and attributes (`app/worker/sanitize.ts`) before it is stored. Anything else in it, such as a script, a link or an embedded image, fails the job with `conversion_failed`, and the Worker log names the part that was refused.
 
@@ -691,7 +693,7 @@ Users sign in with an emailed link that works once, for 15 minutes; the session 
 
 Each new account gets 3 free credits. Creating a job reserves one, and a conversion that fails or times out gives it back. `POST /v1/jobs` needs an `Idempotency-Key` header: sending the job again with the same key returns the first job and costs nothing. To get more credits locally, run this in `app/` with your sign-in address: `npx wrangler d1 execute DB --local --command "INSERT INTO credit_entries (user_id, kind, amount, created_at) SELECT id, 'test', 100, datetime() FROM users WHERE email = 'you@example.com'"`.
 
-Nothing is deployed yet: the API does not check what is inside an uploaded file (#31) and does not limit how many sign-in emails can be requested (#40). Before deploying, set up a sending domain in Cloudflare Email Service (needs the Workers paid plan) and set `EMAIL_FROM` in `app/wrangler.jsonc` to an address on it, and turn on "Always Use HTTPS" for the domain: the API refuses plain HTTP, but the page itself is served without it.
+Nothing is deployed yet: the API does not limit how many sign-in emails can be requested (#40). Before deploying, set up a sending domain in Cloudflare Email Service (needs the Workers paid plan) and set `EMAIL_FROM` in `app/wrangler.jsonc` to an address on it, and turn on "Always Use HTTPS" for the domain: the API refuses plain HTTP, but the page itself is served without it.
 
 ## 9.1 Service model
 
