@@ -1,6 +1,7 @@
 import { type FormEvent, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { convert, getSession, type Job, sendSignInLink, signIn, signOut } from "./api.ts";
+import { convert, getSession, sendSignInLink, signIn, signOut } from "./api.ts";
+import { Compare } from "./compare.tsx";
 import "./style.css";
 
 const FAILURES: Record<string, string> = {
@@ -112,7 +113,7 @@ function SignIn() {
 function Converter() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<Job>();
+  const [result, setResult] = useState<{ file: File; svgUrl: string }>();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -122,7 +123,7 @@ function Converter() {
     setStatus("Uploading…");
     try {
       const job = await convert(file, (state) => setStatus(state === "queued" ? "Waiting to start…" : "Converting…"));
-      if (job.state === "succeeded") setResult(job);
+      if (job.state === "succeeded") setResult({ file, svgUrl: `/v1/jobs/${job.id}/download` });
       setStatus(job.state === "succeeded" ? "Your SVG is ready." : (FAILURES[job.error ?? ""] ?? "The conversion did not finish."));
     } catch (error) {
       setStatus((error as Error).message);
@@ -139,7 +140,12 @@ function Converter() {
         <button disabled={busy}>Convert</button>
       </form>
       <p role="status">{status}</p>
-      {result && <a href={`/v1/jobs/${result.id}/download`}>Download SVG</a>}
+      {result && (
+        <>
+          <a href={result.svgUrl}>Download SVG</a>
+          <Compare {...result} />
+        </>
+      )}
     </>
   );
 }

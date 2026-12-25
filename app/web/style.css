@@ -3,7 +3,7 @@
   font: 1rem/1.5 system-ui, sans-serif;
 }
 main {
-  max-width: 32rem;
+  max-width: 56rem;
   margin: 4rem auto;
   padding: 0 1rem;
 }
@@ -22,4 +22,25 @@ button {
 }
 button {
   padding: 0.5rem 1.25rem;
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+}
+.compare figure {
+  margin: 1rem 0;
+}
+/* The converter fits every image into a square, so a square view lines both sides up. */
+.compare figure > div {
+  aspect-ratio: 1;
+  overflow: auto;
+  border: 1px solid gray;
+  background: white;
+  color: black;
+}
+.compare :is(img, canvas) {
+  display: block;
+  aspect-ratio: 1;
+  object-fit: contain;
 }

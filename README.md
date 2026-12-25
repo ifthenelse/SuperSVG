@@ -683,11 +683,13 @@ npm run typecheck
 npm test           # API tests in the local Workers runtime
 ```
 
-The fake GPU (`app/test/fake-gpu.ts`) fails on purpose when the uploaded bytes contain a marker such as `gpu-fails` or `gpu-times-out`.
+The fake GPU (`app/test/fake-gpu.ts`) fails on purpose when the uploaded bytes contain a marker such as `gpu-fails` or `gpu-times-out`, and answers with your own SVG after `gpu-returns `: `(cat logo.png; printf 'gpu-returns '; cat logo.svg) > test.png`.
+
+Every result is rebuilt from an allowlist of SVG elements and attributes (`app/worker/sanitize.ts`) before it is stored. Anything else in it, such as a script, a link or an embedded image, fails the job with `conversion_failed`, and the Worker log names the part that was refused.
 
 Users sign in with an emailed link that works once, for 15 minutes; the session cookie lasts 30 days. Locally no email is sent: `npm run dev` prints a `send_email` entry whose `Text:` line names the file with the message, so open that file and follow the link.
 
-Nothing is deployed yet: the API does not sanitize SVGs (#32) and does not limit how many sign-in emails can be requested (#40). Before deploying, set up a sending domain in Cloudflare Email Service (needs the Workers paid plan) and set `EMAIL_FROM` in `app/wrangler.jsonc` to an address on it, and turn on "Always Use HTTPS" for the domain: the API refuses plain HTTP, but the page itself is served without it.
+Nothing is deployed yet: the API does not check what is inside an uploaded file (#31) and does not limit how many sign-in emails can be requested (#40). Before deploying, set up a sending domain in Cloudflare Email Service (needs the Workers paid plan) and set `EMAIL_FROM` in `app/wrangler.jsonc` to an address on it, and turn on "Always Use HTTPS" for the domain: the API refuses plain HTTP, but the page itself is served without it.
 
 ## 9.1 Service model
 
