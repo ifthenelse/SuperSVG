@@ -23,12 +23,12 @@ export async function handleConversion(message: Message<{ jobId: string }>, env:
 }
 
 async function convert(jobId: string, env: Env) {
-  const job = await env.DB.prepare("SELECT upload_id, state, gpu_job_id FROM jobs WHERE id = ?")
+  const job = await env.DB.prepare("SELECT user_id, upload_id, state, gpu_job_id FROM jobs WHERE id = ?")
     .bind(jobId)
-    .first<{ upload_id: string; state: string; gpu_job_id: string | null }>();
+    .first<{ user_id: string; upload_id: string; state: string; gpu_job_id: string | null }>();
   // Queues deliver at least once: a repeated message must not touch a finished job or start a second GPU job.
   if (!job || !["queued", "running"].includes(job.state)) return;
-  const gpuJobId = job.gpu_job_id ?? (await submit(jobId, job.upload_id, env));
+  const gpuJobId = job.gpu_job_id ?? (await submit(jobId, `uploads/${job.user_id}/${job.upload_id}`, env));
 
   const deadline = Date.now() + MAX_WAIT_MS;
   while (Date.now() < deadline) {
@@ -54,8 +54,8 @@ async function convert(jobId: string, env: Env) {
   throw new StillRunning("GPU job still not finished");
 }
 
-async function submit(jobId: string, uploadId: string, env: Env) {
-  const image = await env.FILES.get(`uploads/${uploadId}`);
+async function submit(jobId: string, upload: string, env: Env) {
+  const image = await env.FILES.get(upload);
   if (!image) throw new Error("upload is gone");
   // shortcut: RunPod caps a /run request at 10 MB, about 7.5 MB of image as base64; send a link instead with #33
   const body = JSON.stringify({ input: { image: new Uint8Array(await image.arrayBuffer()).toBase64() } });

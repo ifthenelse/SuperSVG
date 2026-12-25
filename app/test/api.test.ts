@@ -5,30 +5,164 @@ import worker from "../worker/index.ts";
 
 beforeAll(() => applyD1Migrations(env.DB, (env as typeof env & { TEST_MIGRATIONS: D1Migration[] }).TEST_MIGRATIONS));
 
-const api = (path: string, init?: RequestInit) => exports.default.fetch(new Request(`https://app.test${path}`, init));
+let user: string; // the session cookie most tests use
+beforeAll(async () => {
+  user = await signIn("user@example.com");
+});
 
-async function upload(bytes = "a png") {
-  const response = await api("/v1/uploads", { method: "POST", headers: { "Content-Type": "image/png" }, body: bytes });
+const outbox = new Map<string, string>(); // the last email text sent to each address
+const EMAIL = {
+  send: async ({ to, text }: { to: string; text: string }) => {
+    outbox.set(to, text);
+    return { messageId: "fake" };
+  },
+} as unknown as SendEmail;
+
+const requestLink = (email: unknown) =>
+  worker.fetch(new Request("https://app.test/v1/sign-in-links", { method: "POST", body: JSON.stringify({ email }) }), { ...env, EMAIL });
+
+const linkToken = (email: string) => outbox.get(email)!.match(/https:\/\/app\.test\/#sign-in=(\S+)/)![1];
+
+const useToken = (token: unknown) => api("/v1/session", { method: "POST", body: JSON.stringify({ token }) }, "");
+
+async function signIn(email: string) {
+  expect((await requestLink(email)).status).toBe(202);
+  const response = await useToken(linkToken(email.trim().toLowerCase()));
+  expect(response.status).toBe(201);
+  return response.headers.get("Set-Cookie")!.split(";")[0]!;
+}
+
+const session = async (cookie: string) => (await api("/v1/session", {}, cookie)).json();
+
+function api(path: string, init?: RequestInit, cookie = user) {
+  const request = new Request(`https://app.test${path}`, init);
+  request.headers.set("Cookie", cookie);
+  return exports.default.fetch(request);
+}
+
+async function upload(bytes = "a png", cookie = user) {
+  const response = await api("/v1/uploads", { method: "POST", headers: { "Content-Type": "image/png" }, body: bytes }, cookie);
   expect(response.status).toBe(201);
   return ((await response.json()) as { uploadId: string }).uploadId;
 }
 
-async function submit(uploadId: string) {
-  const response = await api("/v1/jobs", { method: "POST", body: JSON.stringify({ uploadId }) });
+async function submit(uploadId: string, cookie = user) {
+  const response = await api("/v1/jobs", { method: "POST", body: JSON.stringify({ uploadId }) }, cookie);
   expect(response.status).toBe(202);
   return (await response.json()) as { id: string; state: string };
 }
 
-const getJob = async (id: string) => (await api(`/v1/jobs/${id}`)).json() as Promise<{ state: string; error?: string }>;
+const getJob = async (id: string, cookie = user) => (await api(`/v1/jobs/${id}`, {}, cookie)).json() as Promise<{ state: string; error?: string }>;
 
-const finished = (id: string) =>
+const finished = (id: string, cookie = user) =>
   vi.waitUntil(
     async () => {
-      const job = await getJob(id);
+      const job = await getJob(id, cookie);
       return !["queued", "running"].includes(job.state) && job;
     },
     { timeout: 12_000, interval: 50 },
   );
+
+test("an emailed link signs a new user in", async () => {
+  expect(await session("")).toEqual({ email: null });
+
+  const cookie = await signIn("new@example.com");
+
+  expect(await session(cookie)).toEqual({ email: "new@example.com" });
+});
+
+test("signing in again, on another device and with other capitals, reaches the same jobs", async () => {
+  const phone = await signIn("two.devices@example.com");
+  const { id } = await submit(await upload("a png", phone), phone);
+
+  const laptop = await signIn("Two.Devices@Example.com ");
+
+  expect((await api(`/v1/jobs/${id}`, {}, laptop)).status).toBe(200);
+});
+
+test("a sign-in link works once", async () => {
+  await signIn("once@example.com");
+
+  const again = await useToken(linkToken("once@example.com"));
+
+  expect(again.status).toBe(400);
+  expect(again.headers.get("Set-Cookie")).toBeNull();
+  expect(await again.json()).toMatchObject({ error: { code: "invalid_link" } });
+});
+
+test("signing out ends the session", async () => {
+  const cookie = await signIn("leaves@example.com");
+
+  const response = await api("/v1/session", { method: "DELETE" }, cookie);
+
+  expect(response.status).toBe(204);
+  expect(response.headers.get("Set-Cookie")).toMatch(/^session=;.*Max-Age=0/);
+  expect(await session(cookie)).toEqual({ email: null });
+});
+
+test("the session cookie is out of reach of scripts, other sites and plain HTTP", async () => {
+  await requestLink("cookie@example.com");
+  const response = await useToken(linkToken("cookie@example.com"));
+
+  expect(response.headers.get("Set-Cookie")).toMatch(/; HttpOnly; SameSite=Lax; Max-Age=2592000; Secure$/);
+});
+
+test("another site cannot sign a visitor in", async () => {
+  await requestLink("lured@example.com");
+  const body = JSON.stringify({ token: linkToken("lured@example.com") });
+
+  const response = await api("/v1/session", { method: "POST", body, headers: { "Sec-Fetch-Site": "cross-site" } }, "");
+
+  expect(response.status).toBe(403);
+  expect(response.headers.get("Set-Cookie")).toBeNull();
+});
+
+test("no sign-in link is sent over plain HTTP", async () => {
+  const body = JSON.stringify({ email: "plain@example.com" });
+  const response = await worker.fetch(new Request("http://app.test/v1/sign-in-links", { method: "POST", body }), { ...env, EMAIL });
+
+  expect(response.status).toBe(403);
+  expect(outbox.has("plain@example.com")).toBe(false);
+});
+
+// Not concurrent, so that no other test sees the moved clock.
+test("links last 15 minutes and sessions 30 days", { concurrent: false }, async () => {
+  const start = Date.now();
+  const minute = 60_000;
+  const day = 24 * 60 * minute;
+  try {
+    await requestLink("late@example.com");
+    vi.useFakeTimers({ toFake: ["Date"], now: start + 16 * minute });
+    expect((await useToken(linkToken("late@example.com"))).status).toBe(400);
+
+    vi.setSystemTime(start);
+    const cookie = await signIn("late@example.com");
+    vi.setSystemTime(start + 29 * day);
+    expect(await session(cookie)).toEqual({ email: "late@example.com" });
+    vi.setSystemTime(start + 31 * day);
+    expect(await session(cookie)).toEqual({ email: null });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("nobody else can reach a user's upload, job or result", async () => {
+  const owner = await signIn("owner@example.com");
+  const uploadId = await upload("private", owner);
+  const { id } = await submit(uploadId, owner);
+  await finished(id, owner);
+  const other = await signIn("other@example.com");
+
+  const theirJob = await api("/v1/jobs", { method: "POST", body: JSON.stringify({ uploadId }) }, other);
+  expect(theirJob.status).toBe(404);
+  expect(await theirJob.json()).toMatchObject({ error: { code: "upload_not_found" } });
+  for (const path of [`/v1/jobs/${id}`, `/v1/jobs/${id}/download`]) {
+    const response = await api(path, {}, other);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ error: { code: "job_not_found" } });
+    expect((await api(path, {}, "")).status).toBe(401);
+  }
+});
 
 test("an uploaded image becomes a downloadable SVG", async () => {
   const job = await submit(await upload());
@@ -108,6 +242,11 @@ test.each([
   ["a job for an unknown upload", "/v1/jobs", post(JSON.stringify({ uploadId: missing })), 404, "upload_not_found"],
   ["an unknown job", `/v1/jobs/${missing}`, {}, 404, "job_not_found"],
   ["a download of an unknown job", `/v1/jobs/${missing}/download`, {}, 404, "job_not_found"],
+  ["a sign-in without an email", "/v1/sign-in-links", post("{}"), 400, "invalid_email"],
+  ["a sign-in for two addresses", "/v1/sign-in-links", post(JSON.stringify({ email: "a@example.com,b@example.com" })), 400, "invalid_email"],
+  ["an address with a line break", "/v1/sign-in-links", post(JSON.stringify({ email: "a@example.com\nBcc: b@example.com" })), 400, "invalid_email"],
+  ["an unknown sign-in link", "/v1/session", post(JSON.stringify({ token: "guess" })), 400, "invalid_link"],
+  ["a session without a token", "/v1/session", post("null"), 400, "invalid_link"],
   ["an unknown route", "/v1/nope", {}, 404, "not_found"],
 ])("%s is refused", async (_, path, init, status, code) => {
   const response = await api(path, init);
@@ -118,12 +257,21 @@ test.each([
 test("the OpenAPI description matches the routes", async () => {
   const response = await api("/v1/openapi.json");
   const { paths } = (await response.json()) as { paths: Record<string, Record<string, { responses: object }>> };
-  expect(Object.keys(paths).sort()).toEqual(["/v1/jobs", "/v1/jobs/{id}", "/v1/jobs/{id}/download", "/v1/uploads"]);
+  expect(Object.keys(paths).sort()).toEqual([
+    "/v1/jobs",
+    "/v1/jobs/{id}",
+    "/v1/jobs/{id}/download",
+    "/v1/session",
+    "/v1/sign-in-links",
+    "/v1/uploads",
+  ]);
 
   for (const [path, methods] of Object.entries(paths)) {
     for (const [method, { responses }] of Object.entries(methods)) {
-      const { status } = await api(path.replace("{id}", missing), { method: method.toUpperCase() });
-      expect(Object.keys(responses), `${method} ${path}`).toContain(String(status));
+      for (const cookie of ["", await signIn("reader@example.com")]) {
+        const { status } = await api(path.replace("{id}", missing), { method: method.toUpperCase() }, cookie);
+        expect(Object.keys(responses), `${method} ${path}`).toContain(String(status));
+      }
     }
   }
 });

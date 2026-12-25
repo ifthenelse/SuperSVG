@@ -10,7 +10,9 @@
   },
   "observability": { "enabled": true, "traces": { "enabled": true } },
   // The fake GPU (test/fake-gpu-server.ts). The real endpoint comes with issue #33.
-  "vars": { "GPU_URL": "http://localhost:8799" },
+  // EMAIL_FROM is a placeholder: before deploying, use a domain set up for sending in Cloudflare Email Service.
+  "vars": { "GPU_URL": "http://localhost:8799", "EMAIL_FROM": "sign-in@supersvg.example" },
+  "send_email": [{ "name": "EMAIL" }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "supersvg-files" }],
   "d1_databases": [{ "binding": "DB", "database_name": "supersvg", "migrations_dir": "migrations" }],
   "queues": {

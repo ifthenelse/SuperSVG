@@ -4,6 +4,15 @@ export interface Job {
   error?: string;
 }
 
+export interface Session {
+  email: string | null;
+}
+
+export const getSession = () => request<Session>("/v1/session");
+export const sendSignInLink = (email: string) => request("/v1/sign-in-links", { method: "POST", body: JSON.stringify({ email }) });
+export const signIn = (token: string) => request<Session>("/v1/session", { method: "POST", body: JSON.stringify({ token }) });
+export const signOut = () => request("/v1/session", { method: "DELETE" });
+
 const POLL_MS = 2_000;
 const MAX_FAILED_POLLS = 15; // half a minute offline does not lose the conversion
 
@@ -33,6 +42,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error("The service could not be reached. Check your connection and try again.");
   });
   const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error?.message ?? "Something went wrong. Please try again.");
+  if (!response.ok) {
+    throw Object.assign(new Error(body?.error?.message ?? "Something went wrong. Please try again."), { code: body?.error?.code });
+  }
   return body;
 }
