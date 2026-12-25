@@ -1,3 +1,4 @@
+import { grantFreeCredits } from "./credits.ts";
 import { problem } from "./problem.ts";
 
 export interface User {
@@ -53,6 +54,7 @@ export async function createSession(request: Request, env: Env) {
       link.email,
       fromNow(0),
     ),
+    grantFreeCredits(link.email, env),
     env.DB.prepare("INSERT INTO sessions (token_hash, user_id, expires_at) SELECT ?, id, ? FROM users WHERE email = ?").bind(
       await hash(token),
       fromNow(SESSION_DAYS * 24 * 60),

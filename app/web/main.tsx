@@ -1,6 +1,6 @@
 import { type FormEvent, StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { convert, getSession, sendSignInLink, signIn, signOut } from "./api.ts";
+import { convert, getCredits, getSession, sendSignInLink, signIn, signOut } from "./api.ts";
 import { Compare } from "./compare.tsx";
 import "./style.css";
 
@@ -114,6 +114,11 @@ function Converter() {
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ file: File; svgUrl: string }>();
+  const [credits, setCredits] = useState<number>();
+
+  // Without an answer the page shows no number; the API still refuses a job without credits.
+  const refreshCredits = () => getCredits().then(({ balance }) => setCredits(balance), () => setCredits(undefined));
+  useEffect(() => void refreshCredits(), []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -128,16 +133,23 @@ function Converter() {
     } catch (error) {
       setStatus((error as Error).message);
     } finally {
+      await refreshCredits();
       setBusy(false);
     }
   }
 
   return (
     <>
+      {credits !== undefined && (
+        <p>
+          Free conversions left: {credits}.{" "}
+          {credits > 0 ? "A failed conversion costs nothing." : "Buying more is not possible yet."}
+        </p>
+      )}
       <form onSubmit={submit}>
         <label htmlFor="image">PNG or JPEG, up to 10 MB</label>
         <input id="image" name="image" type="file" accept="image/png,image/jpeg" required />
-        <button disabled={busy}>Convert</button>
+        <button disabled={busy || credits === 0}>Convert</button>
       </form>
       <p role="status">{status}</p>
       {result && (

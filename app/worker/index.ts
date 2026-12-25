@@ -1,10 +1,12 @@
 import { createSession, currentUser, endSession, sendSignInLink, type User } from "./auth.ts";
-import { handleConversion } from "./convert.ts";
+import { finish, handleConversion } from "./convert.ts";
+import { BALANCE, balance, reserveCredit } from "./credits.ts";
 import openapi from "./openapi.json";
 import { problem } from "./problem.ts";
 
 interface Job {
   id: string;
+  upload_id: string;
   state: string;
   error: string | null;
   created_at: string;
@@ -46,6 +48,7 @@ async function route(request: Request, env: Env) {
   const user = await currentUser(request, env);
   if (target === "GET /v1/session") return Response.json({ email: user?.email ?? null });
   if (!user) return problem(401, "sign_in_required", "You are not signed in. Reload the page to sign in.");
+  if (target === "GET /v1/credits") return Response.json({ balance: await balance(user.id, env) });
   if (target === "POST /v1/uploads") return createUpload(request, user, env);
   if (target === "POST /v1/jobs") return createJob(request, user, env);
   const [, id, download] = target.match(`^GET /v1/jobs/(${UUID})(/download)?$`) ?? [];
@@ -71,6 +74,10 @@ async function createUpload(request: Request, user: User, env: Env) {
 }
 
 async function createJob(request: Request, user: User, env: Env) {
+  const key = request.headers.get("Idempotency-Key") ?? "";
+  if (!key || key.length > 255) {
+    return problem(400, "idempotency_key_required", "Send an Idempotency-Key header of 1 to 255 characters, new for each conversion.");
+  }
   const body = await request.json<{ uploadId?: unknown } | null>().catch(() => null);
   const uploadId = body?.uploadId;
   if (typeof uploadId !== "string" || !uploadId.match(`^${UUID}$`)) {
@@ -80,16 +87,30 @@ async function createJob(request: Request, user: User, env: Env) {
     return problem(404, "upload_not_found", "This upload does not exist.");
   }
   const id = crypto.randomUUID();
-  const job = await env.DB.prepare("INSERT INTO jobs (id, user_id, upload_id, created_at) VALUES (?, ?, ?, ?) RETURNING *")
-    .bind(id, user.id, uploadId, new Date().toISOString())
-    .first<Job>();
+  // The balance is checked in the statement that creates the job, so that requests at the same moment cannot overspend.
+  const [created] = await env.DB.batch<Job>([
+    env.DB.prepare(
+      `INSERT INTO jobs (user_id, id, upload_id, idempotency_key, created_at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE ${BALANCE} > 0
+       ON CONFLICT (user_id, idempotency_key) DO NOTHING RETURNING *`,
+    ).bind(user.id, id, uploadId, key, new Date().toISOString()),
+    reserveCredit(id, env),
+  ]);
+  const job = created!.results[0];
+  if (!job) {
+    const earlier = await env.DB.prepare("SELECT * FROM jobs WHERE user_id = ? AND idempotency_key = ?").bind(user.id, key).first<Job>();
+    if (!earlier) return problem(402, "no_credits", "You have no conversions left.");
+    if (earlier.upload_id !== uploadId) {
+      return problem(422, "idempotency_key_reused", "This Idempotency-Key was already used for another image.");
+    }
+    return Response.json(toJson(earlier), { status: 202 });
+  }
   try {
     await env.CONVERSIONS.send({ jobId: id });
   } catch (error) {
-    await env.DB.prepare("DELETE FROM jobs WHERE id = ?").bind(id).run();
+    await finish(id, "failed", "gpu_unavailable", env);
     throw error;
   }
-  return Response.json(toJson(job!), { status: 202 });
+  return Response.json(toJson(job), { status: 202 });
 }
 
 async function downloadResult(job: Job, env: Env) {

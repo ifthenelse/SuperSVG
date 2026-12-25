@@ -8,6 +8,8 @@ beforeAll(() => applyD1Migrations(env.DB, (env as typeof env & { TEST_MIGRATIONS
 let user: string; // the session cookie most tests use
 beforeAll(async () => {
   user = await signIn("user@example.com");
+  // Many tests share this user, so it needs more than the free credits.
+  await env.DB.prepare("INSERT INTO credit_entries (user_id, kind, amount, created_at) SELECT id, 'test', 1000, '' FROM users").run();
 });
 
 const outbox = new Map<string, string>(); // the last email text sent to each address
@@ -46,13 +48,18 @@ async function upload(bytes = "a png", cookie = user) {
   return ((await response.json()) as { uploadId: string }).uploadId;
 }
 
+const createJob = (uploadId: string, cookie = user, key: string = crypto.randomUUID()) =>
+  api("/v1/jobs", { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify({ uploadId }) }, cookie);
+
 async function submit(uploadId: string, cookie = user) {
-  const response = await api("/v1/jobs", { method: "POST", body: JSON.stringify({ uploadId }) }, cookie);
+  const response = await createJob(uploadId, cookie);
   expect(response.status).toBe(202);
   return (await response.json()) as { id: string; state: string };
 }
 
 const getJob = async (id: string, cookie = user) => (await api(`/v1/jobs/${id}`, {}, cookie)).json() as Promise<{ state: string; error?: string }>;
+
+const balance = async (cookie: string) => ((await (await api("/v1/credits", {}, cookie)).json()) as { balance: number }).balance;
 
 const finished = (id: string, cookie = user) =>
   vi.waitUntil(
@@ -153,7 +160,7 @@ test("nobody else can reach a user's upload, job or result", async () => {
   await finished(id, owner);
   const other = await signIn("other@example.com");
 
-  const theirJob = await api("/v1/jobs", { method: "POST", body: JSON.stringify({ uploadId }) }, other);
+  const theirJob = await createJob(uploadId, other);
   expect(theirJob.status).toBe(404);
   expect(await theirJob.json()).toMatchObject({ error: { code: "upload_not_found" } });
   for (const path of [`/v1/jobs/${id}`, `/v1/jobs/${id}/download`]) {
@@ -190,16 +197,20 @@ test("a GPU without capacity is tried again", async () => {
   expect(await finished(id)).toMatchObject({ state: "succeeded" });
 });
 
+async function deliverAgain(jobId: string) {
+  const context = createExecutionContext();
+  const batch = createMessageBatch<{ jobId: string }>("supersvg-conversions", [
+    { id: "again", timestamp: new Date(), body: { jobId }, attempts: 1 },
+  ]);
+  await worker.queue(batch, env);
+  expect((await getQueueResult(batch, context)).retryMessages).toEqual([]);
+}
+
 test("a repeated queue message does not convert a finished job again", async () => {
   const { id } = await submit(await upload("delivered twice"));
   await finished(id);
 
-  const context = createExecutionContext();
-  const batch = createMessageBatch<{ jobId: string }>("supersvg-conversions", [
-    { id: "again", timestamp: new Date(), body: { jobId: id }, attempts: 1 },
-  ]);
-  await worker.queue(batch, env);
-  expect((await getQueueResult(batch, context)).retryMessages).toEqual([]);
+  await deliverAgain(id);
 
   expect(await getJob(id)).toMatchObject({ state: "succeeded" });
   expect(await (await api(`/v1/jobs/${id}/download`)).text()).toContain("run 1");
@@ -227,6 +238,92 @@ test.each([
   const download = await api(`/v1/jobs/${id}/download`);
   expect(download.status).toBe(409);
   expect(await download.json()).toMatchObject({ error: { code: "job_not_succeeded" } });
+});
+
+test("a new account has 3 free credits, and signing in again adds none", async () => {
+  const cookie = await signIn("free@example.com");
+  expect(await balance(cookie)).toBe(3);
+
+  expect(await balance(await signIn("free@example.com"))).toBe(3);
+});
+
+test("a credit is reserved when the job is created and spent once when it succeeds", async () => {
+  const cookie = await signIn("spends@example.com");
+  const { id } = await submit(await upload("gpu-slow spends", cookie), cookie);
+  expect(await balance(cookie)).toBe(2);
+
+  await finished(id, cookie);
+  await deliverAgain(id);
+
+  expect(await balance(cookie)).toBe(2);
+});
+
+test.each(["gpu-fails", "gpu-times-out", "gpu-invalid-svg", "gpu-down"])("a conversion ending in %s gives its credit back once", async (outcome) => {
+  const cookie = await signIn(`${outcome}@example.com`);
+  const { id } = await submit(await upload(outcome, cookie), cookie);
+  expect(await balance(cookie)).toBe(2);
+
+  await finished(id, cookie);
+  expect(await balance(cookie)).toBe(3);
+  await deliverAgain(id);
+
+  expect(await balance(cookie)).toBe(3);
+});
+
+test("a job that cannot be queued gives its credit back", async () => {
+  const cookie = await signIn("no.queue@example.com");
+  const uploadId = await upload("a png", cookie);
+  const CONVERSIONS = { send: () => Promise.reject(new Error("queue is down")) } as unknown as Queue;
+  const headers = { Cookie: cookie, "Idempotency-Key": "k" };
+  const response = await worker.fetch(
+    new Request("https://app.test/v1/jobs", { method: "POST", headers, body: JSON.stringify({ uploadId }) }),
+    { ...env, CONVERSIONS },
+  );
+
+  expect(response.status).toBe(500);
+
+  expect(await balance(cookie)).toBe(3);
+});
+
+test("jobs submitted at the same moment cannot spend more than the balance", async () => {
+  const cookie = await signIn("hurried@example.com");
+  const uploadId = await upload("gpu-slow hurried", cookie);
+
+  const responses = await Promise.all(Array.from({ length: 8 }, () => createJob(uploadId, cookie)));
+
+  expect(responses.map(({ status }) => status).sort()).toEqual([202, 202, 202, 402, 402, 402, 402, 402]);
+  expect(await responses.find(({ status }) => status === 402)!.json()).toMatchObject({ error: { code: "no_credits" } });
+  expect(await balance(cookie)).toBe(0);
+});
+
+test("a job sent twice with one key runs and costs once, even with the last credit", async () => {
+  const cookie = await signIn("double.click@example.com");
+  const uploadId = await upload("double click", cookie);
+  await finished((await submit(uploadId, cookie)).id, cookie);
+  await finished((await submit(uploadId, cookie)).id, cookie);
+
+  const clicks = await Promise.all([1, 2, 3].map(() => createJob(uploadId, cookie, "one click")));
+  const jobs = (await Promise.all(clicks.map((response) => response.json()))) as { id: string }[];
+  await finished(jobs[0]!.id, cookie);
+  const retry = await createJob(uploadId, cookie, "one click");
+
+  expect(clicks.map(({ status }) => status)).toEqual([202, 202, 202]);
+  expect(new Set(jobs.map(({ id }) => id)).size).toBe(1);
+  expect(await retry.json()).toMatchObject({ id: jobs[0]!.id, state: "succeeded" });
+  expect(await balance(cookie)).toBe(0);
+  expect(await (await api(`/v1/jobs/${jobs[0]!.id}/download`, {}, cookie)).text()).toContain("run 3");
+});
+
+test("a key belongs to one user and one upload", async () => {
+  const [first, second] = [await signIn("key.a@example.com"), await signIn("key.b@example.com")];
+  expect((await createJob(await upload("a png", first), first, "same key")).status).toBe(202);
+
+  expect((await createJob(await upload("a png", second), second, "same key")).status).toBe(202);
+  const reused = await createJob(await upload("another png", first), first, "same key");
+
+  expect(reused.status).toBe(422);
+  expect(await reused.json()).toMatchObject({ error: { code: "idempotency_key_reused" } });
+  expect(await balance(first)).toBe(2);
 });
 
 const svg = (content: string, attributes = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"${attributes}>${content}</svg>`;
@@ -302,9 +399,10 @@ test.each([
   ["an empty upload", "/v1/uploads", post("", { "Content-Type": "image/png", "Content-Length": "0" }), 400, "empty_upload"],
   ["an upload of unknown length", "/v1/uploads", post(new ReadableStream({ start: (stream) => stream.close() }), { "Content-Type": "image/png" }), 411, "length_required"],
   ["an upload over 10 MB", "/v1/uploads", post(new Uint8Array(10 * 1024 * 1024 + 1), { "Content-Type": "image/png" }), 413, "too_large"],
-  ["a job that is not JSON", "/v1/jobs", post("{"), 400, "invalid_request"],
-  ["a job without an upload id", "/v1/jobs", post("null"), 400, "invalid_request"],
-  ["a job for an unknown upload", "/v1/jobs", post(JSON.stringify({ uploadId: missing })), 404, "upload_not_found"],
+  ["a job that is not JSON", "/v1/jobs", post("{", { "Idempotency-Key": "k" }), 400, "invalid_request"],
+  ["a job without an upload id", "/v1/jobs", post("null", { "Idempotency-Key": "k" }), 400, "invalid_request"],
+  ["a job for an unknown upload", "/v1/jobs", post(JSON.stringify({ uploadId: missing }), { "Idempotency-Key": "k" }), 404, "upload_not_found"],
+  ["a job without an idempotency key", "/v1/jobs", post(JSON.stringify({ uploadId: missing })), 400, "idempotency_key_required"],
   ["an unknown job", `/v1/jobs/${missing}`, {}, 404, "job_not_found"],
   ["a download of an unknown job", `/v1/jobs/${missing}/download`, {}, 404, "job_not_found"],
   ["a sign-in without an email", "/v1/sign-in-links", post("{}"), 400, "invalid_email"],
@@ -323,6 +421,7 @@ test("the OpenAPI description matches the routes", async () => {
   const response = await api("/v1/openapi.json");
   const { paths } = (await response.json()) as { paths: Record<string, Record<string, { responses: object }>> };
   expect(Object.keys(paths).sort()).toEqual([
+    "/v1/credits",
     "/v1/jobs",
     "/v1/jobs/{id}",
     "/v1/jobs/{id}/download",
