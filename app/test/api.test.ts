@@ -166,6 +166,17 @@ test("another site cannot sign a visitor in", async () => {
   expect(response.headers.get("Set-Cookie")).toBeNull();
 });
 
+// Older browsers send no Sec-Fetch-Site, so a form on another site could sign a visitor in without showing the page.
+test("another site cannot sign a visitor in from a browser that only names its origin", async () => {
+  await requestLink("lured.old@example.com");
+  const body = JSON.stringify(emailedLink("lured.old@example.com"));
+
+  const response = await api("/v1/session", { method: "POST", body, headers: { Origin: "https://evil.test" } }, "");
+
+  expect(response.status).toBe(403);
+  expect((await api("/v1/session", { method: "POST", body, headers: { Origin: "https://app.test" } }, "")).status).toBe(201);
+});
+
 test("no sign-in link is sent over plain HTTP", async () => {
   const body = JSON.stringify({ email: "plain@example.com" });
   const response = await worker.fetch(new Request("http://app.test/v1/sign-in-links", { method: "POST", body }), { ...env, EMAIL });
