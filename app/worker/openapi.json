@@ -84,11 +84,16 @@
               "schema": {
                 "type": "object",
                 "required": [
-                  "token"
+                  "token",
+                  "email"
                 ],
                 "properties": {
                   "token": {
                     "type": "string"
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "The address in the emailed link, which the page shows before signing in; any other is refused"
                   }
                 }
               }

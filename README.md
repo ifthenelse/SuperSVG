@@ -689,7 +689,7 @@ An upload is refused, before any credit or GPU time is used, when it is not a PN
 
 Every result is rebuilt from an allowlist of SVG elements and attributes (`app/worker/sanitize.ts`) before it is stored. Anything else in it, such as a script, a link or an embedded image, fails the job with `conversion_failed`, and the Worker log names the part that was refused.
 
-Users sign in with an emailed link that works once, for 15 minutes; the session cookie lasts 30 days. Locally no email is sent: `npm run dev` prints a `send_email` entry whose `Text:` line names the file with the message, so open that file and follow the link.
+Users sign in with an emailed link that works once, for 15 minutes (the page names the account before the "Sign in" click); the session cookie lasts 30 days. Locally no email is sent: `npm run dev` prints a `send_email` entry whose `Text:` line names the file with the message, so open that file and follow the link.
 
 Each new account gets 3 free credits. Creating a job reserves one, and a conversion that fails or times out gives it back. `POST /v1/jobs` needs an `Idempotency-Key` header: sending the job again with the same key returns the first job and costs nothing. To get more credits locally, run this in `app/` with your sign-in address: `npx wrangler d1 execute DB --local --command "INSERT INTO credit_entries (user_id, kind, amount, created_at) SELECT id, 'test', 100, datetime() FROM users WHERE email = 'you@example.com'"`.
 

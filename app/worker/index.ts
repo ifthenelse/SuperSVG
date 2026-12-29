@@ -33,12 +33,15 @@ export default {
 } satisfies ExportedHandler<Env, { jobId: string }>;
 
 async function route(request: Request, env: Env) {
-  const { protocol, hostname, pathname } = new URL(request.url);
+  const { protocol, hostname, pathname, origin } = new URL(request.url);
   if (protocol === "http:" && hostname !== "localhost") {
     return problem(403, "https_required", "Open this page with https:// in its address.");
   }
   // Browsers name the page a request comes from: another site must not sign a visitor in or act for them.
-  if (request.method !== "GET" && !["same-origin", null].includes(request.headers.get("Sec-Fetch-Site"))) {
+  // Older browsers send only Origin.
+  const foreign =
+    !["same-origin", null].includes(request.headers.get("Sec-Fetch-Site")) || ![origin, null].includes(request.headers.get("Origin"));
+  if (request.method !== "GET" && foreign) {
     return problem(403, "cross_site_request", "This request came from another site.");
   }
   const target = `${request.method} ${pathname}`;

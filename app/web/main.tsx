@@ -11,7 +11,7 @@ const FAILURES: Record<string, string> = {
 };
 
 function App() {
-  const [linkToken, setLinkToken] = useState(readLinkToken);
+  const [link, setLink] = useState(readLink);
   const [email, setEmail] = useState<string | null>();
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -22,7 +22,7 @@ function App() {
       (error: Error) => setStatus(error.message),
     );
     // A link opened in a tab that already shows this page only changes the hash.
-    const onHashChange = () => setLinkToken(readLinkToken());
+    const onHashChange = () => setLink(readLink());
     addEventListener("hashchange", onHashChange);
     return () => removeEventListener("hashchange", onHashChange);
   }, []);
@@ -30,7 +30,7 @@ function App() {
   async function useLink() {
     setBusy(true);
     try {
-      setEmail((await signIn(linkToken!)).email);
+      setEmail((await signIn(link!)).email);
       setStatus("");
       forgetLink();
     } catch (error) {
@@ -44,7 +44,7 @@ function App() {
 
   function forgetLink() {
     history.replaceState(null, "", "/");
-    setLinkToken(undefined);
+    setLink(undefined);
   }
 
   async function leave() {
@@ -59,10 +59,18 @@ function App() {
   return (
     <>
       <h1>Convert an image to SVG</h1>
-      {linkToken ? (
-        <button onClick={useLink} disabled={busy}>
-          Sign in
-        </button>
+      {link ? (
+        <>
+          <p>
+            This link signs you in as <strong>{link.email}</strong>. If that is not your address, do not continue.
+          </p>
+          <button onClick={useLink} disabled={busy}>
+            Sign in
+          </button>{" "}
+          <button onClick={forgetLink} disabled={busy}>
+            Cancel
+          </button>
+        </>
       ) : email ? (
         <>
           <p>
@@ -78,7 +86,12 @@ function App() {
   );
 }
 
-const readLinkToken = () => location.hash.match(/^#sign-in=(.+)/)?.[1];
+function readLink() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const token = params.get("sign-in");
+  const email = params.get("email");
+  return token && email ? { token, email } : undefined;
+}
 
 function SignIn() {
   const [status, setStatus] = useState("");

@@ -12,7 +12,8 @@ export interface Session {
 
 export const getSession = () => request<Session>("/v1/session");
 export const sendSignInLink = (email: string) => request("/v1/sign-in-links", { method: "POST", body: JSON.stringify({ email }) });
-export const signIn = (token: string) => request<Session>("/v1/session", { method: "POST", body: JSON.stringify({ token }) });
+export const signIn = (link: { token: string; email: string }) =>
+  request<Session>("/v1/session", { method: "POST", body: JSON.stringify(link) });
 export const getCredits = () => request<{ balance: number }>("/v1/credits");
 export const signOut = () => request("/v1/session", { method: "DELETE" });
 
