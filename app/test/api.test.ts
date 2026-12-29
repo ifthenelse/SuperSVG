@@ -23,13 +23,18 @@ const EMAIL = {
 const requestLink = (email: unknown) =>
   worker.fetch(new Request("https://app.test/v1/sign-in-links", { method: "POST", body: JSON.stringify({ email }) }), { ...env, EMAIL });
 
-const linkToken = (email: string) => outbox.get(email)!.match(/https:\/\/app\.test\/#sign-in=(\S+)/)![1];
+// What the page reads from the emailed link and sends back after the click.
+const emailedLink = (email: string) => {
+  const hash = outbox.get(email)!.match(/https:\/\/app\.test\/#(sign-in=\S+)/)![1];
+  const params = new URLSearchParams(hash);
+  return { token: params.get("sign-in"), email: params.get("email") };
+};
 
-const useToken = (token: unknown) => api("/v1/session", { method: "POST", body: JSON.stringify({ token }) }, "");
+const useLink = (link: object) => api("/v1/session", { method: "POST", body: JSON.stringify(link) }, "");
 
 async function signIn(email: string) {
   expect((await requestLink(email)).status).toBe(202);
-  const response = await useToken(linkToken(email.trim().toLowerCase()));
+  const response = await useLink(emailedLink(email.trim().toLowerCase()));
   expect(response.status).toBe(201);
   return response.headers.get("Set-Cookie")!.split(";")[0]!;
 }
@@ -113,11 +118,25 @@ test("signing in again, on another device and with other capitals, reaches the s
 test("a sign-in link works once", async () => {
   await signIn("once@example.com");
 
-  const again = await useToken(linkToken("once@example.com"));
+  const again = await useLink(emailedLink("once@example.com"));
 
   expect(again.status).toBe(400);
   expect(again.headers.get("Set-Cookie")).toBeNull();
   expect(await again.json()).toMatchObject({ error: { code: "invalid_link" } });
+});
+
+// Someone can send their own link to a visitor: the page shows the address in the link, so it must be the real one.
+test("a link signs in only under the address it shows", async () => {
+  await requestLink("attacker+x@example.com");
+  const link = emailedLink("attacker+x@example.com");
+  expect(link.email).toBe("attacker+x@example.com");
+
+  for (const email of ["visitor@example.com", undefined]) {
+    const response = await useLink({ token: link.token, email });
+    expect(response.status).toBe(400);
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+  }
+  expect((await useLink(link)).status).toBe(201);
 });
 
 test("signing out ends the session", async () => {
@@ -132,14 +151,14 @@ test("signing out ends the session", async () => {
 
 test("the session cookie is out of reach of scripts, other sites and plain HTTP", async () => {
   await requestLink("cookie@example.com");
-  const response = await useToken(linkToken("cookie@example.com"));
+  const response = await useLink(emailedLink("cookie@example.com"));
 
   expect(response.headers.get("Set-Cookie")).toMatch(/; HttpOnly; SameSite=Lax; Max-Age=2592000; Secure$/);
 });
 
 test("another site cannot sign a visitor in", async () => {
   await requestLink("lured@example.com");
-  const body = JSON.stringify({ token: linkToken("lured@example.com") });
+  const body = JSON.stringify(emailedLink("lured@example.com"));
 
   const response = await api("/v1/session", { method: "POST", body, headers: { "Sec-Fetch-Site": "cross-site" } }, "");
 
@@ -163,7 +182,7 @@ test("links last 15 minutes and sessions 30 days", { concurrent: false }, async 
   try {
     await requestLink("late@example.com");
     vi.useFakeTimers({ toFake: ["Date"], now: start + 16 * minute });
-    expect((await useToken(linkToken("late@example.com"))).status).toBe(400);
+    expect((await useLink(emailedLink("late@example.com"))).status).toBe(400);
 
     vi.setSystemTime(start);
     const cookie = await signIn("late@example.com");

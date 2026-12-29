@@ -24,9 +24,11 @@ export async function sendSignInLink(request: Request, env: Env) {
       fromNow(LINK_MINUTES),
     ),
   ]);
+  // The address is in the link so that the page can name the account before the click: someone can send their own
+  // link to a visitor. createSession refuses any other address, so the page cannot be made to name the wrong one.
   // After the # so that the token stays out of server logs. The page asks for a click before it uses the token,
   // because mail scanners open links and would use it up.
-  const link = `${new URL(request.url).origin}/#sign-in=${token}`;
+  const link = `${new URL(request.url).origin}/#sign-in=${token}&email=${encodeURIComponent(email)}`;
   await env.EMAIL.send({
     from: env.EMAIL_FROM,
     to: email,
@@ -37,12 +39,13 @@ export async function sendSignInLink(request: Request, env: Env) {
 }
 
 export async function createSession(request: Request, env: Env) {
-  const body = await request.json<{ token?: unknown } | null>().catch(() => null);
+  const body = await request.json<{ token?: unknown; email?: unknown } | null>().catch(() => null);
   const link =
     typeof body?.token === "string" &&
+    typeof body.email === "string" &&
     // One statement, so that a link used twice at the same moment works once.
-    (await env.DB.prepare("DELETE FROM sign_in_links WHERE token_hash = ? AND expires_at > ? RETURNING email")
-      .bind(await hash(body.token), fromNow(0))
+    (await env.DB.prepare("DELETE FROM sign_in_links WHERE token_hash = ? AND email = ? AND expires_at > ? RETURNING email")
+      .bind(await hash(body.token), body.email, fromNow(0))
       .first<{ email: string }>());
   if (!link) return problem(400, "invalid_link", "This sign-in link has expired or was already used. Ask for a new one.");
 
